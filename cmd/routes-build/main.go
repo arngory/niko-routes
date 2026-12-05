@@ -136,7 +136,7 @@ func build(args []string) error {
 			return err
 		}
 	}
-	if err := readback([]string{"-dir", *out}); err != nil {
+	if err := readback([]string{"-dir", *out, "-epoch", fmt.Sprint(*epoch)}); err != nil {
 		return err
 	}
 	fmt.Printf("%d files in %s\n", len(files), *out)
@@ -146,8 +146,9 @@ func build(args []string) error {
 func readback(args []string) error {
 	fs := flag.NewFlagSet("readback", flag.ExitOnError)
 	dir := fs.String("dir", "", "a built version")
+	epoch := fs.Uint64("epoch", 1, "the version's epoch")
 	fs.Parse(args)
-	n, err := routes.CheckDir(func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(*dir, name)) })
+	n, err := routes.CheckDir(func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(*dir, name)) }, *epoch)
 	if err != nil {
 		return err
 	}

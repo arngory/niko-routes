@@ -82,8 +82,9 @@ sing-box. Формат, подпись и правила проверки — в
   только метку, не того, кто её поставил: метки может ставить только тот, у кого есть права на репозиторий.
 - Локально: `go test ./...`, `go run ./cmd/routes-build check`, сборка —
   `go run ./cmd/routes-build build -out dist -version 1 -issued "$(git log -1 --format=%ct)"`. Векторы после
-  изменения формата — `go test ./internal/routes -run TestVectors -update`; изменение формата — вместе с
+  изменения формата — `go test ./internal/routes -run TestVector -update`; изменение формата — вместе с
   `docs/FORMAT.md` и с другой стороной.
 - Выпуск запускает владелец (`release.yml`, вручную, только `main`): сборка без секретов, затем подпись в окружении
   `lists-release` с ним как единственным проверяющим, коммит версии и тег `m<эпоха>.<версия>`. Ключ свежести — в
-  `lists-freshness`, `freshness.yml` подписывает `timestamp.json` раз в сутки.
+  `lists-freshness`, `freshness.yml` подписывает `timestamp.json` раз в сутки и сразу после выпуска (его вызывает
+  `release.yml`; ключ свежести остаётся в своём окружении) в ветку `timestamp-e<эпоха>`.

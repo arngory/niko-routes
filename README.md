@@ -111,15 +111,16 @@ Two keys, as the content and timestamp roles in TUF:
 
 - the **lists key** signs `manifest.json` on a release, after reviewed PRs, with a human approving the job. Its
   public keys are built into the Niko client and raycontrol only and change only with their releases;
-- the **freshness key** signs a small `timestamp.json` (the manifest's version and SHA-256, the signing time and
-  `expires`, at most 14 days later) every day, committed to the unprotected `timestamp` branch. The key lives in
-  a GitHub environment open only to the `main` branch, not in repository secrets; the job itself requires
-  `github.event_name == 'schedule'`, and the workflow has no `pull_request_target` or `workflow_dispatch` trigger.
+- the **freshness key** signs a small `timestamp.json` (the epoch, the manifest's version and SHA-256, the signing
+  time and `expires`, exactly 14 days later) every day and right after each release, committed to the unprotected
+  branch `timestamp-e<epoch>`. The key lives in a GitHub environment open only to the `main` branch, not in
+  repository secrets; the job itself requires the schedule or a call from the release workflow on `main`, and the
+  workflow has no `pull_request_target` or `workflow_dispatch` trigger.
   Its public keys are listed in the signed manifest. A leak of it can only keep an old version alive, never change
   the lists.
 
-The manifest may carry several signatures, one `.minisig` per key id; a reader accepts it if any trusted lists key
-verifies. A reader checks the manifest first (the lists key, its epoch, a version not below the one it accepted in
+The manifest carries one signature per lists key, `manifest.json.<key id>.minisig`; a reader accepts it if any
+trusted lists key verifies. A reader checks the manifest first (the lists key, its epoch, a version not below the one it accepted in
 that epoch), then `timestamp.json` under the freshness keys that manifest lists.
 
 ## Contributing

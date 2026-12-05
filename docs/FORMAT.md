@@ -3,23 +3,32 @@
 The schema the readers code against: the Niko client, the raycontrol node and its relays. It follows raycontrol's
 `docs/spec/rules-v1.md` (§2.3, §2.6, §3), which is still a draft; where the two differ, this file says what the
 builder does, and the spec is being brought in line. The vectors in [`testdata/vectors/`](../testdata/vectors) are
-built and signed exactly as written here; a reader's tests should pass on them.
+built and signed exactly as written here; a reader's tests should pass on `basic` and refuse every file of `refuse`.
 
 ## 1. Where the files are
 
 | What | Where |
 |---|---|
-| a version | the commit of the tag `m<epoch>.<version>` (`m1.1042`); at the root of that commit: `manifest.json`, its signature(s) and every file the manifest lists, under its `name` |
+| a version | the commit of the tag `m<epoch>.<version>` (`m1.1042`); at the root of that commit: `manifest.json`, its signatures and every file the manifest lists, under its `name` |
 | a file of a version | `https://raw.githubusercontent.com/arngory/niko-routes/<commit SHA>/<name>` |
-| the current timestamp | branch `timestamp`, root: `https://raw.githubusercontent.com/arngory/niko-routes/timestamp/timestamp.json` and `timestamp.json.minisig` |
-| the list of versions | `refs/tags/m*` over git smart-HTTP: `https://github.com/arngory/niko-routes/info/refs?service=git-upload-pack` |
+| the current timestamp | branch `timestamp-e<epoch>`, one per epoch, root: `https://raw.githubusercontent.com/arngory/niko-routes/timestamp-e1/timestamp.json` and `timestamp.json.minisig` |
+| the list of versions | `refs/tags/m*` over git smart-HTTP: `https://github.com/arngory/niko-routes/info/refs?service=git-upload-pack`, or protocol v2 `ls-refs` with `ref-prefix refs/tags/m<epoch>.` |
 
 - Read only `refs/tags/m<E>.<N>`, never a branch of that name. For an annotated tag take the commit from the peeled
   `^{}` line. Fetch by the commit SHA, never by the tag name.
 - `E` and `N` are decimal without leading zeros, each at most 2^53. The tag name must equal
-  `"m" + manifest.epoch + "." + manifest.version` byte for byte; otherwise the tag is false (an alarm, not a version).
-- Look only at tags of your own epoch, at or above the version you accepted. The newest version is the largest `N`
-  whose manifest verifies; a false tag with a larger `N` raises an alarm but does not hide the real one.
+  `"m" + manifest.epoch + "." + manifest.version` byte for byte; otherwise the tag is false.
+- Look only at tags of your own epoch. Read at most 2 MiB of the ref advertisement; a longer one means the tag check
+  did not complete.
+- Per check, fetch the manifests of at most the **4 highest tags above your accepted version**, and **always** the
+  manifest of the version the timestamp names. Versions need not be consecutive.
+- A tag of your epoch above the version the timestamp names whose manifest verifies is an alarm (the CI that signs
+  freshness keeps an old version alive) and is installed (§9 step 6). A false tag (no manifest that verifies, or a name
+  that is not its manifest's) is an alarm too, but never hides a real version.
+- The alarm is the result of the **last completed** check. A false tag stops counting once a real version above its
+  number is accepted, or once the owner deletes it.
+- The release signs and pushes a timestamp for a new version in the same run, right after its tag, so the newest
+  version is always the one the timestamp names.
 
 ## 2. Signatures: minisign, prehashed only
 
@@ -42,86 +51,113 @@ over BLAKE2b-512 of the **exact bytes of the file as fetched** (nothing re-seria
 signature verifies over the signature bytes followed by the trusted comment (the text after `trusted comment: `, up
 to the LF, without it); and the trusted comment is exactly the one below.
 
-| File | Signed by | Trusted comment, exactly |
-|---|---|---|
-| `manifest.json` | the lists key: `manifest.json.minisig`; with several lists keys, one `manifest.json.<key ID>.minisig` per key | `niko-routes manifest <version>` |
-| `timestamp.json` | a freshness key listed in that manifest's `freshness_keys`: `timestamp.json.minisig` | `niko-routes timestamp <signed>` |
+| File | Signature file | Signed by | Trusted comment, exactly |
+|---|---|---|---|
+| `manifest.json` | `manifest.json.<key ID>.minisig`, one per lists key | the lists key(s) | `niko-routes manifest m<epoch>.<version>` (the tag name) |
+| `timestamp.json` | `timestamp.json.minisig` | a freshness key of that manifest's `freshness_keys` | `niko-routes timestamp m<epoch>.<version> <signed>` |
 
-`<version>` and `<signed>` are the decimal values of the file's own `version` and `signed` fields, without leading
-zeros. A public key is `base64("Ed" ‖ key number ‖ Ed25519 public key)` (42 bytes, 56 characters, starting `RW`),
-the second line of a `.pub` file. The key ID is the key number read as a little-endian 64-bit integer and written in
-16 upper-case hex digits, as minisign prints it (`352369B3BF839B6E`). With one lists key a reader looks for
-`manifest.json.minisig`; with several, for `manifest.json.<key ID>.minisig` of each key it trusts, and accepts the
-manifest if any one verifies.
+- `<epoch>`, `<version>` and `<signed>` are the decimal values of the file's own `epoch`, `version` (in
+  `timestamp.json`: `manifest.version`) and `signed`, without leading zeros.
+- The key ID is the key number read as a little-endian 64-bit integer, in 16 upper-case hex digits, as minisign
+  prints it (`352369B3BF839B6E`). A reader looks for `manifest.json.<key ID>.minisig` for each key ID it trusts, and
+  for nothing else; the manifest is accepted if any one verifies. This holds from version 1, so a second lists key
+  later adds a file and breaks no reader.
+- `manifest.json.minisig` is also published, a byte copy of the first key's signature, for a person checking by hand
+  with the minisign CLI. **No reader depends on it.**
+- A public key is `base64("Ed" ‖ key number ‖ Ed25519 public key)` (42 bytes, 56 characters, starting `RW`), the
+  second line of a `.pub` file. Keys of epoch 1 (`keys/`): lists `352369B3BF839B6E`, freshness `062B6A45D2714A34`. The
+  lists keys are built into the readers; the freshness keys a reader takes only from the signed manifest.
 
-Keys of epoch 1 (`keys/`): lists `352369B3BF839B6E`, freshness `062B6A45D2714A34`. The lists keys are built into
-the readers; the freshness keys a reader takes only from the signed manifest.
-
-## 3. Canonical JSON
+## 3. Canonical JSON (how the builder writes)
 
 Every JSON file the builder writes (`manifest.json`, `timestamp.json`, `<tag>.entries.json`) is canonical:
 
-- object keys sorted bytewise (all keys are ASCII), each object's keys as in the tables below;
+- object keys sorted bytewise, as in the tables below;
 - no whitespace anywhere, and **no newline at the end**;
 - integers in decimal, no sign, no leading zeros, no fraction, no exponent; no floats anywhere;
-- strings in UTF-8; only `"`, `\` and control characters are escaped (`\"`, `\\`, `\n`, `\u00XX`); no other
-  `\u` escapes; record names may not hold control characters, U+2028 or U+2029;
+- strings in UTF-8; only `"`, `\` and control characters are escaped (`\"`, `\\`, `\n`, `\u00XX`); record names may
+  not hold control characters, U+2028 or U+2029;
 - string arrays sorted bytewise, without repeats; arrays of objects sorted by the key named below;
 - an empty array is `[]`, never `null` and never left out (where the tables say "always").
 
-This is a subset of RFC 8785 (JCS). **Readers never re-serialise to check anything**: signatures and hashes are
-over the bytes as fetched. Canonical form is what makes a build reproducible, not what a reader verifies.
+**Readers never re-serialise to check anything**: signatures and hashes are over the bytes as fetched. Canonical form
+makes the build reproducible; what a reader enforces is §4.
 
-## 4. `manifest.json`
+## 4. What a reader must refuse
+
+So that two readers never take different values from the same signed bytes. `internal/strictjson/strictjson.go` does
+the first group, depends on the standard library only, and may be copied verbatim; `internal/routes/verify.go`
+(`ParseManifest`, `ParseTimestamp`) does the rest. Every case below is a file of `testdata/vectors/refuse`.
+
+**Any JSON file of a version** (`manifest.json`, `timestamp.json`, `<tag>.entries.json`): the whole file is refused on
+
+- invalid UTF-8; a byte-order mark; **any byte after the top-level value** (a final newline included);
+- a duplicate key in any object;
+- a key, after unescaping, not matching `[a-z][a-z0-9_]*`;
+- a number not matching `0|[1-9][0-9]*` (no sign, fraction or exponent), or above 2^53;
+- a `\u` escape that is a lone surrogate; nesting deeper than 32 arrays and objects;
+- anything that is not JSON (RFC 8259). JSON's whitespace between tokens and before the value is taken.
+
+**`manifest.json` and `timestamp.json`**: the whole file is refused on
+
+- a known key that is `null` or of the wrong type, or a required key missing (the tables in §5 say which);
+- `v` ≠ 1; `epoch` ≠ the reader's built-in epoch;
+- in `manifest.json`: `version` < 1; empty `freshness_keys`, or an entry that is not a minisign public key (§2);
+  a file whose `sha256` is not 64 lower-case hex, whose `country` is not `[a-z]{2}`, whose `name` is not
+  `<tag>` + one of the three suffixes (§6), whose `size` is above 32 MiB, or whose `name` repeats another's; a file
+  of `kind: cdn` with a `form` other than `text` or with a `country`; a file of `form: srs` without `srs_version`,
+  or another form with one;
+- in `timestamp.json`: `manifest.version` < 1, `manifest.sha256` not 64 lower-case hex, `signed` < 1,
+  `expires` ≠ `signed` + 1209600 (exactly 14 days), `expires` > 2^53;
+- a trusted comment other than §2's.
+
+Unknown keys of valid grammar are ignored, at every level. A file entry with an unknown `kind` or `form` (and valid
+known keys) is skipped; the manifest stays valid.
+
+## 5. `manifest.json` and `timestamp.json`
 
 ```json
 {"epoch":1,"files":[{"country":"ru","form":"srs","kind":"inside-only","license":"CC0-1.0","name":"ru-inside-only.srs","sha256":"…","size":41234,"srs_version":5}],"freshness_keys":["RWQ0SnHSRWorBsIT6VTgSFEq3Hw9uTibv2o6tImCKkVihJRuQIL4AvDR"],"issued":1767225600,"v":1,"version":1042}
 ```
 
-| Key | Type | Meaning |
+| `manifest.json` key | Type | Meaning |
 |---|---|---|
-| `epoch` | integer | epoch of the lists keys; must equal the reader's built-in epoch. **Production epochs are ≥ 1. Epoch 0 is the test vectors' and no production reader accepts it** |
-| `files` | array of objects, sorted by `name`, always | the files of this version |
-| `freshness_keys` | array of strings, always, non-empty | minisign public keys (`RW…`) that may sign `timestamp.json` for this version |
-| `issued` | integer | build time, unix seconds (the commit time of the build, for reproducibility); for display only |
-| `v` | integer | schema version, 1. Another value: refuse the manifest |
-| `version` | integer, 1 … 2^53 | grows by release within an epoch |
+| `epoch` | number, required | epoch of the lists keys; must equal the reader's. **Production epochs are ≥ 1. Epoch 0 is the test vectors'** |
+| `files` | array of objects, required, sorted by `name` | the files of this version |
+| `freshness_keys` | array of strings, required, non-empty | minisign public keys (`RW…`) that may sign `timestamp.json` for this version |
+| `issued` | number, required | build time, unix seconds (the commit time of the build); for display only |
+| `v` | number, required | 1 |
+| `version` | number, required, 1 … 2^53 | grows by release within an epoch |
 
-`files[]`:
-
-| Key | Type | Meaning |
+| `files[]` key | Type | Meaning |
 |---|---|---|
-| `country` | string, optional | ISO 3166-1 alpha-2, lower case; absent: the set is bound to no country. Never present for `kind: cdn` |
-| `form` | string | `srs` (client) \| `text` (node, relay) \| `entries` (records) |
-| `kind` | string | `inside-only` \| `blocked` \| `ads` \| `country` \| `cdn` |
-| `license` | string | SPDX id of the file's data |
-| `name` | string | `<tag>.srs`, `<tag>.txt` or `<tag>.entries.json` (§6) |
-| `sha256` | string | SHA-256 of the file, 64 lower-case hex |
-| `size` | integer | bytes |
-| `srs_version` | integer, only with `form: srs` | sing-box rule-set format version (5). A client does not load a file newer than its core |
+| `country` | string, optional | `[a-z]{2}`, ISO 3166-1 alpha-2; absent: the set is bound to no country. Never with `kind: cdn` |
+| `form` | string, required | `srs` (client) \| `text` (node, relay) \| `entries` (records) |
+| `kind` | string, required | `inside-only` \| `blocked` \| `ads` \| `country` \| `cdn` |
+| `license` | string, required | SPDX id of the file's data |
+| `name` | string, required | `<tag>.srs`, `<tag>.txt` or `<tag>.entries.json` (§6) |
+| `sha256` | string, required | SHA-256 of the file, 64 lower-case hex |
+| `size` | number, required | bytes, at most 32 MiB |
+| `srs_version` | number, required with `form: srs`, absent otherwise | sing-box rule-set format version (5). A client does not load a file newer than its core |
 
-- Unknown keys are ignored, at every level. A file with an unknown `kind` or `form` is skipped; the manifest stays
-  valid.
-- A file with `kind: cdn` and `form` other than `text`, or with `country`, makes the **whole manifest** invalid.
-  No set, nftables rule or client rule is built from `kind: cdn` files; only the relay's check of its own resolution
-  reads them (rules-v1 §2.3).
-
-## 5. `timestamp.json`
+No set, nftables rule or client rule is built from `kind: cdn` files; only the relay's check of its own resolution
+reads them (rules-v1 §2.3).
 
 ```json
-{"expires":1768435200,"manifest":{"sha256":"…","version":1042},"signed":1767225600,"v":1}
+{"epoch":1,"expires":1768435200,"manifest":{"sha256":"…","version":1042},"signed":1767225600,"v":1}
 ```
 
-| Key | Type | Meaning |
+| `timestamp.json` key | Type | Meaning |
 |---|---|---|
-| `expires` | integer | unix seconds; the builder writes `signed` + 14 days. More than 14 days after `signed`: the signature is void |
-| `manifest.sha256` | string | SHA-256 of the manifest's bytes, 64 lower-case hex |
-| `manifest.version` | integer | that manifest's `version` |
-| `signed` | integer | signing time, unix seconds |
-| `v` | integer | 1 |
+| `epoch` | number, required | must equal the reader's |
+| `expires` | number, required | exactly `signed` + 1209600 (14 days) |
+| `manifest` | object, required | `sha256` (string, 64 lower-case hex, of the manifest's bytes) and `version` (number, ≥ 1), both required |
+| `signed` | number, required, ≥ 1 | signing time, unix seconds |
+| `v` | number, required | 1 |
 
-It has no number of its own: freshness is ordered by the manifest's version, and of two verified signatures for one
-manifest the later `signed` wins. It is signed once a day by a scheduled job, even when the lists did not change.
+It has no number of its own: freshness is ordered by the manifest's version, and of signatures of one manifest the
+one with the greatest `expires` counts. It is signed daily by a scheduled job, and by the release right after a new
+tag.
 
 ## 6. Tags and the three forms
 
@@ -166,51 +202,60 @@ else: **no `package_name`**, since the client tags an app only when its signing 
 
 ## 7. Limits
 
-`manifest.json` ≤ 1 MiB; any file ≤ 32 MiB; `timestamp.json` ≤ 4 KiB; a `.minisig` ≤ 4 KiB. Read no further than the
-limit (or than the manifest's `size`) and refuse what is longer.
+`manifest.json` ≤ 1 MiB; any file ≤ 32 MiB; `timestamp.json` ≤ 4 KiB; a `.minisig` ≤ 4 KiB; the ref advertisement
+≤ 2 MiB (§1). Read no further than the limit (or than the manifest's `size`) and refuse what is longer.
 
 ## 8. Versions and epochs
 
-- The accepted version only grows, and it is kept **per epoch**. A manifest whose `epoch` is not the reader's
-  built-in epoch is refused; a reader built for a new epoch starts again from zero.
+- The accepted version only grows, and it is kept **per epoch**. A manifest or timestamp whose `epoch` is not the
+  reader's built-in epoch is refused; a reader built for a new epoch starts again from zero and reads the branch
+  `timestamp-e<its epoch>`.
 - A manifest with the accepted `version` but another SHA-256 is refused and is an event: one version, one manifest.
 - **Epoch 0 belongs to the test vectors.** Production builds of the readers use an epoch ≥ 1 (now 1) and refuse every
-  other; the builder refuses to release with epoch 0. A vector therefore cannot verify in a release build, even if
-  its throwaway key leaked into one.
+  other; the builder refuses to build a release with epoch 0. A vector therefore cannot verify in a release build,
+  even if its throwaway key leaked into one.
 
 ## 9. Verification order (rules-v1 §3.5)
 
 1. Read `timestamp.json` without trust, to learn which manifest it names.
-2. Fetch that manifest. Verify a signature under a built-in lists key (§2), the trusted comment, `epoch` = built-in,
-   `version` ≤ 2^53 and not below the version accepted in this epoch.
-3. Verify `timestamp.json.minisig` under a key of **this manifest's** `freshness_keys`, and its trusted comment.
+2. Fetch that manifest. Verify `manifest.json.<key ID>.minisig` under a built-in lists key (§2), decode it under §4,
+   check the trusted comment, `epoch` = built-in, `version` not below the version accepted in this epoch.
+3. Verify `timestamp.json.minisig` under a key of **this manifest's** `freshness_keys`, decode it under §4, check the
+   trusted comment.
 4. `timestamp.manifest.sha256` = SHA-256 of the manifest's bytes; `timestamp.manifest.version` = its `version`.
 5. Every file used: SHA-256 and size as in the manifest, before anything parses it.
-6. Install the manifest (version not below the accepted one), whatever the clock says.
-7. Freshness, apart from the manifest, from the timestamp's signatures: `expires − signed` > 14 days voids it;
-   `signed` more than 2 days ahead of the reader's reference time leaves it unconfirmed; a confirmed signature of an
-   older manifest never extends a newer one's freshness; of one manifest's confirmed signatures the later counts.
-   The reference time and the pending state are the reader's (rules-v1 §3.5 step 7, §7.3).
+6. Install the manifest (version not below the accepted one), whatever the clock says. A reader moves to a version's
+   files all together, never to some files of one version and some of another.
+7. Freshness, apart from the manifest, from the timestamp's signatures: `signed` more than 2 days ahead of the
+   reader's reference time leaves it unconfirmed; a confirmed signature of an older manifest never extends a newer
+   one's freshness; of one manifest's confirmed signatures the one with the greatest `expires` counts. The reference
+   time and the pending state are the reader's (rules-v1 §3.5 step 7, §7.3).
 
-Separately, at least weekly, find the newest tag of your epoch (§1), verify its manifest, and raise an alarm if it is
-newer than what `timestamp.json` names: that catches a freshness key that keeps an old version alive.
+A check against GitHub counts as done only when, in one cycle, the timestamp verified and the tag list was read whole
+(§1); anything less is a failed check.
 
 ## 10. Test vectors
 
-`testdata/vectors/<name>/`:
+`testdata/vectors/basic/`:
 
 | Path | What |
 |---|---|
 | `input/` | a repository tree: `routes.yaml`, `apps/<cc>/<id>.yaml`, `apps/global/<id>.yaml`, `cdn/<provider>.yaml`, `data/asn-prefixes.txt`, `data/countries/<cc>.txt`; documentation names and addresses only |
-| `keys/TEST-ONLY-lists.key`, `.pub` | the throwaway lists key (minisign, no password). **Test only**: never in `keys/`, never trusted by a build |
-| `keys/TEST-ONLY-freshness.key`, `.pub` | the throwaway freshness key; its public key is the manifest's `freshness_keys` |
-| `expected/` | the build's every file, `manifest.json` and `manifest.json.minisig`, `timestamp.json` and `timestamp.json.minisig`: the bytes a reader fetches |
+| `keys/TEST-ONLY-lists.key`, `.pub` | the throwaway lists key (minisign, no password), key ID `2B1864395E91D0CF`. **Test only**: never in `keys/`, never trusted by a build |
+| `keys/TEST-ONLY-freshness.key`, `.pub` | the throwaway freshness key, key ID `E673646E3FEB25B0`; its public key is the manifest's `freshness_keys` |
+| `expected/` | every file of the version: the sets, `manifest.json`, `manifest.json.2B1864395E91D0CF.minisig` and its copy `manifest.json.minisig`, `timestamp.json` and `timestamp.json.minisig` |
 
-Fixed parameters: `epoch` 0, `version` 1, `issued` 1767225600, `signed` 1767225600 (so `expires` 1768435200).
-A reader's test: trust `keys/TEST-ONLY-lists.pub` in epoch 0, verify `expected/` in the order of §9 (step 7 with a
-reference time between `signed` and `expires`), and check that each tampered byte, epoch 1, or the production key
-`keys/lists.pub` makes it fail. `go test ./internal/routes -run TestVectors` rebuilds the vectors and compares byte for
-byte; `-update` rewrites `expected/`.
+Fixed parameters: `epoch` 0, `version` 1 (tag `m0.1`), `issued` 1767225600, `signed` 1767225600, `expires`
+1768435200. A reader's test: trust `keys/TEST-ONLY-lists.pub` in epoch 0, verify `expected/` in the order of §9 (step
+7 with a reference time between `signed` and `expires`), and check that epoch 1, or the production key
+`keys/lists.pub`, makes it fail.
+
+`testdata/vectors/refuse/`: files a reader must refuse, each `<name>.json` with its signature `<name>.json.minisig`
+and a one-line reason in `README`. `manifest-*` are manifests signed with the TEST-ONLY lists key; `timestamp-*` are
+timestamps signed with the TEST-ONLY freshness key that name `basic/expected/manifest.json`. Every signature is valid
+except that of `manifest-legacy-signature`, which is in the legacy form, so each refusal is by its rule.
+
+`go test ./internal/routes -run TestVector` rebuilds both and compares byte for byte; `-update` rewrites them.
 
 ## 11. Attribution
 

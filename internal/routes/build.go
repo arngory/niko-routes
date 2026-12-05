@@ -32,6 +32,7 @@ const (
 	MaxManifest  = 1 << 20
 	MaxFile      = 32 << 20
 	MaxTimestamp = 4 << 10
+	MaxSig       = 4 << 10
 	MaxVersion   = 1 << 53
 	// FreshnessPeriod is how long a timestamp holds at most (§3.2).
 	FreshnessPeriod = 14 * 24 * 3600
@@ -93,6 +94,7 @@ type TimestampManifest struct {
 
 // Timestamp is timestamp.json (§3.2).
 type Timestamp struct {
+	Epoch    uint64            `json:"epoch"`
 	Expires  int64             `json:"expires"`
 	Manifest TimestampManifest `json:"manifest"`
 	Signed   int64             `json:"signed"`
@@ -271,14 +273,25 @@ func (r *Repo) entries(recs []*Record) []Entry {
 }
 
 // MakeTimestamp is timestamp.json for a manifest's bytes, signed at signed.
-func MakeTimestamp(manifest []byte, version uint64, signed int64) ([]byte, error) {
-	return Canonical(Timestamp{Expires: signed + FreshnessPeriod,
+func MakeTimestamp(manifest []byte, epoch, version uint64, signed int64) ([]byte, error) {
+	return Canonical(Timestamp{Epoch: epoch, Expires: signed + FreshnessPeriod,
 		Manifest: TimestampManifest{SHA256: sum(manifest), Version: version}, Signed: signed, V: 1})
 }
 
-// ManifestComment and TimestampComment are the trusted comments (§3.1, §3.2).
-func ManifestComment(version uint64) string { return fmt.Sprintf("niko-routes manifest %d", version) }
-func TimestampComment(signed int64) string  { return fmt.Sprintf("niko-routes timestamp %d", signed) }
+// TagName is the tag of a version, m<epoch>.<version> (FORMAT.md §1).
+func TagName(epoch, version uint64) string { return fmt.Sprintf("m%d.%d", epoch, version) }
+
+// ManifestComment is the trusted comment of a manifest's signature: it names
+// the epoch too, so a signature of one epoch's version never passes for
+// another's (FORMAT.md §2).
+func ManifestComment(epoch, version uint64) string {
+	return "niko-routes manifest " + TagName(epoch, version)
+}
+
+// TimestampComment is the trusted comment of a timestamp's signature.
+func TimestampComment(epoch, version uint64, signed int64) string {
+	return fmt.Sprintf("niko-routes timestamp %s %d", TagName(epoch, version), signed)
+}
 
 func sum(b []byte) string {
 	h := sha256.Sum256(b)

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/arngory/niko-routes/internal/strictjson"
 	"github.com/sagernet/sing-box/common/srs"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
@@ -108,15 +109,16 @@ func nonNil(s []string) []string {
 // names has its size and hash, every text file parses strictly, and every
 // .srs holds exactly its text form's set (CheckSRS).
 // It returns how many .srs it read back.
-func CheckDir(read func(name string) ([]byte, error)) (int, error) {
+func CheckDir(read func(name string) ([]byte, error), epoch uint64) (int, error) {
 	mb, err := read("manifest.json")
 	if err != nil {
 		return 0, err
 	}
-	var m Manifest
-	if err := strictJSON(mb, &m); err != nil {
-		return 0, fmt.Errorf("manifest.json: %w", err)
+	pm, err := ParseManifest(mb, epoch)
+	if err != nil {
+		return 0, err
 	}
+	m := *pm
 	if c, err := Canonical(m); err != nil || !bytes.Equal(c, mb) {
 		return 0, errors.New("manifest.json: not canonical")
 	}
@@ -130,6 +132,11 @@ func CheckDir(read func(name string) ([]byte, error)) (int, error) {
 			return 0, fmt.Errorf("%s: size or SHA-256 differs from the manifest", f.Name)
 		}
 		byName[f.Name] = f
+		if f.Form == FormEntries {
+			if _, err := strictjson.Parse(b); err != nil {
+				return 0, fmt.Errorf("%s: %w", f.Name, err)
+			}
+		}
 		if f.Form == FormText {
 			if _, _, err := ParseText(b); err != nil {
 				return 0, fmt.Errorf("%s: %w", f.Name, err)

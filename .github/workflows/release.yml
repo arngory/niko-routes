@@ -2,8 +2,10 @@ name: Release
 
 # A version of the lists (rules-v1 §2.6, §3.3; docs/FORMAT.md): build from
 # main, sign manifest.json with the lists key, commit the version and tag it
-# m<epoch>.<version>. The owner starts it by hand and approves the signing
-# job in the environment lists-release, which holds:
+# m<epoch>.<version>, then have freshness.yml sign a timestamp naming it at
+# once (FORMAT.md §1: readers look at a few tags above their version, and
+# always at the one the timestamp names). The owner starts it by hand and
+# approves the signing job in the environment lists-release, which holds:
 #   LISTS_MINISIGN_KEY       the lists secret key file, whole (minisign -G)
 #   LISTS_MINISIGN_PASSWORD  its password (empty for a key without one)
 #   LISTS_TAG_TOKEN          a token that may push tags m*: the only one that
@@ -85,7 +87,7 @@ jobs:
           # every file the manifest lists, by size and SHA-256, and nothing else
           jq -r '.files[] | "\(.sha256)  \(.name)"' dist/manifest.json > "$RUNNER_TEMP/sums"
           (cd dist && sha256sum --strict -c "$RUNNER_TEMP/sums")
-          test "$(ls dist | wc -l)" -eq $(( $(wc -l < "$RUNNER_TEMP/sums") + 1 ))
+          test "$(find dist -type f | wc -l)" -eq $(( $(wc -l < "$RUNNER_TEMP/sums") + 1 ))
       - name: Sign
         env:
           LISTS_MINISIGN_KEY: ${{ secrets.LISTS_MINISIGN_KEY }}
@@ -107,14 +109,20 @@ jobs:
             echo "LISTS_MINISIGN_KEY is not the key of keys/lists.pub: nothing signed"
             exit 1
           fi
+          # manifest.json.<key ID>.minisig is what readers read; manifest.json.minisig
+          # is a byte copy for a person with the minisign CLI (FORMAT.md §2)
+          id=$(.github/scripts/minisign-keyid.sh keys/lists.pub)
           printf '%s\n' "$LISTS_MINISIGN_PASSWORD" |
-            minisign -S -s "$key" -m dist/manifest.json -x dist/manifest.json.minisig -t "niko-routes manifest ${VERSION}"
+            minisign -S -s "$key" -m dist/manifest.json -x "dist/manifest.json.$id.minisig" -t "niko-routes manifest m${EPOCH}.${VERSION}"
+          cp "dist/manifest.json.$id.minisig" dist/manifest.json.minisig
       - name: Verify against the pinned key
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          minisign -Vm dist/manifest.json -x dist/manifest.json.minisig -P "$(sed -n 2p keys/lists.pub)" | tee "$RUNNER_TEMP/v"
-          grep -Fqx "Trusted comment: niko-routes manifest ${VERSION}" "$RUNNER_TEMP/v"
+          id=$(.github/scripts/minisign-keyid.sh keys/lists.pub)
+          minisign -Vm dist/manifest.json -x "dist/manifest.json.$id.minisig" -P "$(sed -n 2p keys/lists.pub)" | tee "$RUNNER_TEMP/v"
+          grep -Fqx "Trusted comment: niko-routes manifest m${EPOCH}.${VERSION}" "$RUNNER_TEMP/v"
+          cmp dist/manifest.json.minisig "dist/manifest.json.$id.minisig"
       # The version is a commit on top of the built one, with the files at
       # its root, reachable only from its tag (FORMAT.md §1).
       - name: Commit and tag
@@ -133,9 +141,19 @@ jobs:
           git tag "$tag"
           git push "https://x-access-token:${LISTS_TAG_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${tag}"
 
-  # What a reader does, with the Go verifier, on the pushed tag.
+  # A timestamp naming the new version, signed by freshness.yml's own job in
+  # its own environment (lists-freshness): no secret passes from here. The
+  # call needs contents: write for that job to push timestamp-e<epoch>.
+  timestamp:
+    needs: sign
+    permissions:
+      contents: write
+    uses: ./.github/workflows/freshness.yml
+
+  # What a reader does, with the Go verifier, on the pushed tag and the
+  # timestamp that names it.
   verify:
-    needs: [build, sign]
+    needs: [build, sign, timestamp]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -148,5 +166,8 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: |
+          git fetch -q --depth 1 origin "refs/heads/timestamp-e${EPOCH}"
+          git show FETCH_HEAD:timestamp.json > timestamp.json
+          git show FETCH_HEAD:timestamp.json.minisig > timestamp.json.minisig
           go run ./cmd/routes-build verify -dir . -epoch "$EPOCH" -lists-pub keys/lists.pub
-          go run ./cmd/routes-build readback -dir .
+          go run ./cmd/routes-build readback -dir . -epoch "$EPOCH"

@@ -83,15 +83,36 @@ jobs:
       - run: .github/scripts/apt-install.sh minisign
       - name: Vectors under minisign
         run: |
-          for v in testdata/vectors/*/; do
-            e="$v/expected" k="$v/keys"
-            minisign -Vm "$e/manifest.json" -p "$k/TEST-ONLY-lists.pub" | tee "$RUNNER_TEMP/m"
-            version=$(jq -r .version "$e/manifest.json")
-            grep -Fqx "Trusted comment: niko-routes manifest $version" "$RUNNER_TEMP/m"
-            minisign -Vm "$e/timestamp.json" -p "$k/TEST-ONLY-freshness.pub" | tee "$RUNNER_TEMP/t"
-            signed=$(jq -r .signed "$e/timestamp.json")
-            grep -Fqx "Trusted comment: niko-routes timestamp $signed" "$RUNNER_TEMP/t"
-            minisign -S -s "$k/TEST-ONLY-lists.key" -m "$e/manifest.json" -x "$RUNNER_TEMP/m.minisig" \
-              -t "niko-routes manifest $version" < /dev/null
-            cmp "$RUNNER_TEMP/m.minisig" "$e/manifest.json.minisig"
+          v=testdata/vectors/basic
+          e="$v/expected" k="$v/keys"
+          id=$(.github/scripts/minisign-keyid.sh "$k/TEST-ONLY-lists.pub")
+          epoch=$(jq -r .epoch "$e/manifest.json")
+          version=$(jq -r .version "$e/manifest.json")
+          minisign -Vm "$e/manifest.json" -x "$e/manifest.json.$id.minisig" -p "$k/TEST-ONLY-lists.pub" | tee "$RUNNER_TEMP/m"
+          grep -Fqx "Trusted comment: niko-routes manifest m${epoch}.${version}" "$RUNNER_TEMP/m"
+          cmp "$e/manifest.json.minisig" "$e/manifest.json.$id.minisig"
+          minisign -Vm "$e/timestamp.json" -p "$k/TEST-ONLY-freshness.pub" | tee "$RUNNER_TEMP/t"
+          signed=$(jq -r .signed "$e/timestamp.json")
+          grep -Fqx "Trusted comment: niko-routes timestamp m${epoch}.${version} ${signed}" "$RUNNER_TEMP/t"
+          # the CLI signs the same bytes the Go code signed
+          minisign -S -s "$k/TEST-ONLY-lists.key" -m "$e/manifest.json" -x "$RUNNER_TEMP/m.minisig" \
+            -t "niko-routes manifest m${epoch}.${version}" < /dev/null
+          cmp "$RUNNER_TEMP/m.minisig" "$e/manifest.json.$id.minisig"
+          minisign -S -s "$k/TEST-ONLY-freshness.key" -m "$e/timestamp.json" -x "$RUNNER_TEMP/t.minisig" \
+            -t "niko-routes timestamp m${epoch}.${version} ${signed}" < /dev/null
+          cmp "$RUNNER_TEMP/t.minisig" "$e/timestamp.json.minisig"
+      # The refusal vectors' signatures hold under minisign, so their
+      # refusal is by the rule, not by the signature. The legacy one is left
+      # out: it is refused for its form, whatever a minisign version says.
+      - name: Refusal vectors are validly signed
+        run: |
+          r=testdata/vectors/refuse k=testdata/vectors/basic/keys
+          for f in "$r"/*.json; do
+            n=$(basename "$f" .json)
+            case "$n" in
+              manifest-legacy-signature) continue ;;
+              manifest-*) pub="$k/TEST-ONLY-lists.pub" ;;
+              *) pub="$k/TEST-ONLY-freshness.pub" ;;
+            esac
+            minisign -Vqm "$f" -x "$f.minisig" -p "$pub" || { echo "$n: signature does not verify"; exit 1; }
           done
