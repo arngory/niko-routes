@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/arngory/niko-routes/internal/strictjson"
 	"github.com/sagernet/sing-box/common/srs"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
@@ -133,7 +132,7 @@ func CheckDir(read func(name string) ([]byte, error), epoch uint64) (int, error)
 		}
 		byName[f.Name] = f
 		if f.Form == FormEntries {
-			if _, err := strictjson.Parse(b); err != nil {
+			if err := ParseEntries(b); err != nil {
 				return 0, fmt.Errorf("%s: %w", f.Name, err)
 			}
 		}

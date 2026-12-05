@@ -163,6 +163,8 @@ func ParseManifest(b []byte, epoch uint64) (*Manifest, error) {
 		switch {
 		case !validFileName(mf.Name):
 			return nil, fmt.Errorf("%s: name %q is not <tag>.srs, <tag>.txt or <tag>.entries.json", ff.at, mf.Name)
+		case knownForm(mf.Form) && !hasFormSuffix(mf.Name, mf.Form):
+			return nil, fmt.Errorf("%s: name %q is not <tag> and the suffix of form %s", ff.at, mf.Name, mf.Form)
 		case names[mf.Name]:
 			return nil, fmt.Errorf("%s: name %q twice", ff.at, mf.Name)
 		case !reHex64.MatchString(mf.SHA256):
@@ -173,7 +175,7 @@ func ParseManifest(b []byte, epoch uint64) (*Manifest, error) {
 			return nil, fmt.Errorf("%s: size %d above %d", ff.at, size, MaxFile)
 		case mf.Kind == KindCDN && (mf.Form != FormText || hasCountry):
 			return nil, fmt.Errorf("%s: kind cdn is text only, without country", ff.at)
-		case mf.Form == FormSRS && (!hasSRS || srsVersion > 255):
+		case mf.Form == FormSRS && (!hasSRS || srsVersion < 1 || srsVersion > 255):
 			return nil, fmt.Errorf("%s: form srs without a valid srs_version", ff.at)
 		case mf.Form != FormSRS && hasSRS:
 			return nil, fmt.Errorf("%s: srs_version on a form other than srs", ff.at)
@@ -182,6 +184,9 @@ func ParseManifest(b []byte, epoch uint64) (*Manifest, error) {
 		mf.Size, mf.SRSVersion = int64(size), uint8(srsVersion)
 		if !knownKind(mf.Kind) || !knownForm(mf.Form) {
 			continue // a newer reader's: skipped, the manifest stays valid
+		}
+		if tag, _ := splitName(mf.Name); len(tag) > MaxReadTag {
+			continue // a tag readers do not take (§6): skipped, the manifest stays valid
 		}
 		m.Files = append(m.Files, mf)
 	}
@@ -234,6 +239,30 @@ func mustKeyString(s string) string {
 		return ""
 	}
 	return k.String()
+}
+
+// hasFormSuffix: a file's name ends in its form's suffix (§4, §6).
+func hasFormSuffix(name, form string) bool {
+	_, ext := splitName(name)
+	switch form {
+	case FormSRS:
+		return ext == ExtSRS
+	case FormText:
+		return ext == ExtText
+	case FormEntries:
+		return ext == ExtEntries
+	}
+	return false
+}
+
+// splitName is a file name's tag and suffix (§6).
+func splitName(name string) (tag, ext string) {
+	for _, ext := range []string{ExtSRS, ExtText, ExtEntries} {
+		if tag, ok := cutSuffix(name, ext); ok {
+			return tag, ext
+		}
+	}
+	return name, ""
 }
 
 func validFileName(name string) bool {

@@ -87,7 +87,11 @@ makes the build reproducible; what a reader enforces is §4.
 
 So that two readers never take different values from the same signed bytes. `internal/strictjson/strictjson.go` does
 the first group, depends on the standard library only, and may be copied verbatim; `internal/routes/verify.go`
-(`ParseManifest`, `ParseTimestamp`) does the rest. Every case below is a file of `testdata/vectors/refuse`.
+(`ParseManifest`, `ParseTimestamp`) and `internal/routes/entries.go` (`ParseEntries`) do the rest. Every case below
+has a file in `testdata/vectors/refuse` (§10).
+
+A reader refuses a file if any of these holds. Which one it reports, and in which order it checks them (the epoch
+before the trusted comment or after), is its own: this format fixes none.
 
 **Any JSON file of a version** (`manifest.json`, `timestamp.json`, `<tag>.entries.json`): the whole file is refused on
 
@@ -104,15 +108,27 @@ the first group, depends on the standard library only, and may be copied verbati
 - `v` ≠ 1; `epoch` ≠ the reader's built-in epoch;
 - in `manifest.json`: `version` < 1; empty `freshness_keys`, or an entry that is not a minisign public key (§2);
   a file whose `sha256` is not 64 lower-case hex, whose `country` is not `[a-z]{2}`, whose `name` is not
-  `<tag>` + one of the three suffixes (§6), whose `size` is above 32 MiB, or whose `name` repeats another's; a file
-  of `kind: cdn` with a `form` other than `text` or with a `country`; a file of `form: srs` without `srs_version`,
-  or another form with one;
+  `<tag>` + one of the three suffixes (§6), whose `name` does not end in **its own form's** suffix (`ads.txt` with
+  `form: srs`), whose `size` is above 32 MiB, or whose `name` repeats another's; a file of `kind: cdn` with a `form`
+  other than `text` or with a `country`; a file of `form: srs` without `srs_version` or with one outside 1…255, or
+  another form with one;
 - in `timestamp.json`: `manifest.version` < 1, `manifest.sha256` not 64 lower-case hex, `signed` < 1,
   `expires` ≠ `signed` + 1209600 (exactly 14 days), `expires` > 2^53;
 - a trusted comment other than §2's.
 
-Unknown keys of valid grammar are ignored, at every level. A file entry with an unknown `kind` or `form` (and valid
-known keys) is skipped; the manifest stays valid.
+**`<tag>.entries.json`** (§6's table): the whole file is refused on
+
+- a top-level value that is not an array, or an element that is not an object;
+- any array the table marks "always" missing, `null` or not an array; an element of `cdn`, `cidr`, `cname`,
+  `suffixes`, `windows` or `cert_sha256` that is not a string;
+- `id` or `name` missing or not a string; `id` empty;
+- in `android`: an element that is not an object; `package` missing, not a string or empty; `cert_sha256` missing,
+  empty, or with an element that is not 64 lower-case hex.
+
+A reader bounds no count or length in it beyond the file's 32 MiB (§7); the builder's bounds are in §6.
+
+Unknown keys of valid grammar are ignored, at every level. A file entry with an unknown `kind` or `form`, or whose
+tag is longer than 128 bytes (§6), with valid known keys, is skipped; the manifest stays valid.
 
 ## 5. `manifest.json` and `timestamp.json`
 
@@ -156,13 +172,18 @@ reads them (rules-v1 §2.3).
 | `v` | number, required | 1 |
 
 It has no number of its own: freshness is ordered by the manifest's version, and of signatures of one manifest the
-one with the greatest `expires` counts. It is signed daily by a scheduled job, and by the release right after a new
+one with the later `signed` counts (equally the greater `expires`: the two differ by a constant). It is signed daily by a scheduled job, and by the release right after a new
 tag.
 
 ## 6. Tags and the three forms
 
 A tag is `[a-z0-9-]` with dots inside, never ending in `.entries`, `.srs` or `.txt`; a file name is a tag plus
-exactly one of `.srs`, `.txt`, `.entries.json`.
+exactly one of `.srs`, `.txt`, `.entries.json`. The builder makes no tag longer than **64 bytes** (`routes-build
+check` refuses a record or a CDN provider whose tag would be: `<cc>.<id>`, `global.<id>`, `cdn-<id>`); a reader takes
+tags of up to **128 bytes** and skips a file with a longer one, as one of an unknown kind (§4). Niko reads a tag in
+the subscription's `rules` field up to 128 bytes too, and leaves out an element with a longer one. A file's name is
+its tag and its form's suffix, so a name is at most 64 + 13 bytes from the builder (`.entries.json` is the longest
+suffix) and at most 128 + 13 for a reader.
 
 | Tag | What | Forms | Licence |
 |---|---|---|---|
@@ -182,10 +203,17 @@ prefix, lines out of order or repeated, no final LF — the whole file is refuse
 every name under it on a label boundary (`suffix:bank.example` matches `bank.example` and `a.bank.example`, not
 `evilbank.example`); strip one trailing dot from the name before matching; a non-ASCII name matches nothing.
 
-**`.srs`**: a sing-box rule set, format version 5, written by `common/srs` of the Niko fork of sing-box. It holds one
-rule with `domain_suffix` = the text's suffixes and `ip_cidr` = its prefixes (no rule for an empty set) and nothing
-else: **no `package_name`**, since the client tags an app only when its signing certificate matches
-`entries.json`. CI reads every `.srs` back with the same package and requires exactly the text's set.
+**`.srs`**: a sing-box rule set, format version 5, written by `common/srs` of the Niko fork of sing-box. It holds
+**exactly one headless rule** of the default type, with `domain_suffix` = the text's suffixes and `ip_cidr` = its
+prefixes (no rule for an empty set), and nothing else: **no `package_name`**, since the client tags an app only when
+its signing certificate matches `entries.json`. A reader may refuse a `.srs` that holds anything else (two rules, a
+logical rule, other matchers): a rule of subnets alone beside a rule of names would, in a client's DNS rule, take
+every name. CI reads every `.srs` back with the same package and requires exactly the text's set in one such rule
+(`CheckSRS`).
+
+`srs_version` in the manifest is the file's rule-set format version, 1…255 (the builder writes 5). A reader whose core
+cannot load that version skips the set: it is not available to that reader, as a set of an unknown form is not; the
+manifest stays valid.
 
 **Records, `<tag>.entries.json`**: an array of objects sorted by `id`, one per record of the set:
 
@@ -199,6 +227,11 @@ else: **no `package_name`**, since the client tags an app only when its signing 
 | `name` | string | display name |
 | `suffixes` | array of strings, always | domain suffixes, as in the text form |
 | `windows` | array of strings, always | program file names (`ExampleBank.exe`); no signature check exists for them |
+
+What a reader refuses in it is in §4. The builder's bounds, checked by `routes-build check`, so that no reader needs
+its own: `id` is the record's file name, `[a-z0-9-]`, its tag at most 64 bytes; `name` at most 128 bytes, no control
+characters; at most 64 `android` packages, each name at most 255 bytes with at most 16 `cert_sha256`; at most 64
+`windows` programs, each at most 255 bytes; every suffix at most 253 bytes (the text form's).
 
 ## 7. Limits
 
@@ -228,7 +261,8 @@ else: **no `package_name`**, since the client tags an app only when its signing 
    files all together, never to some files of one version and some of another.
 7. Freshness, apart from the manifest, from the timestamp's signatures: `signed` more than 2 days ahead of the
    reader's reference time leaves it unconfirmed; a confirmed signature of an older manifest never extends a newer
-   one's freshness; of one manifest's confirmed signatures the one with the greatest `expires` counts. The reference
+   one's freshness; of one manifest's confirmed signatures the one with the later `signed` counts (equally the greater
+   `expires`: the two differ by a constant). The reference
    time and the pending state are the reader's (rules-v1 §3.5 step 7, §7.3).
 
 A check against GitHub counts as done only when, in one cycle, the timestamp verified and the tag list was read whole
@@ -250,10 +284,12 @@ Fixed parameters: `epoch` 0, `version` 1 (tag `m0.1`), `issued` 1767225600, `sig
 7 with a reference time between `signed` and `expires`), and check that epoch 1, or the production key
 `keys/lists.pub`, makes it fail.
 
-`testdata/vectors/refuse/`: files a reader must refuse, each `<name>.json` with its signature `<name>.json.minisig`
-and a one-line reason in `README`. `manifest-*` are manifests signed with the TEST-ONLY lists key; `timestamp-*` are
-timestamps signed with the TEST-ONLY freshness key that name `basic/expected/manifest.json`. Every signature is valid
-except that of `manifest-legacy-signature`, which is in the legacy form, so each refusal is by its rule.
+`testdata/vectors/refuse/`: files a reader must refuse, one or more for each rule of §4, each with a one-line reason
+in `README`. `manifest-*` are manifests signed with the TEST-ONLY lists key; `timestamp-*` are timestamps signed with
+the TEST-ONLY freshness key that name `basic/expected/manifest.json`; each has its signature `<name>.json.minisig`.
+Every signature is valid except that of `manifest-legacy-signature`, which is in the legacy form, so each refusal is
+by its rule. `entries-*` are `<tag>.entries.json` files, unsigned (a reader takes one by the hash its manifest
+names). The test holds this repository's reader to the reason of each.
 
 `go test ./internal/routes -run TestVector` rebuilds both and compares byte for byte; `-update` rewrites them.
 
