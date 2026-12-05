@@ -78,6 +78,10 @@ type Config struct {
 	// RecordsLicense is the SPDX id of the records' own data (§2.5: the
 	// repository's choice).
 	RecordsLicense string `yaml:"records_license"`
+	// Reserved are ranges no set may hold: private, special-purpose
+	// (RFC 6890) and bogon ranges (rules-v1 §2.4). Records and country
+	// inputs that touch them are refused.
+	Reserved []string `yaml:"reserved"`
 }
 
 // Repo is everything the build reads.

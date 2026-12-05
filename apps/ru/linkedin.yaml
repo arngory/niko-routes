@@ -1,0 +1,6 @@
+name: LinkedIn
+country: ru
+kind: blocked
+domains: [linkedin.com]
+evidence:
+  - https://techcrunch.com/2016/11/17/linkedin-is-now-officially-blocked-in-russia/ (blocked in Russia since 2016-11-17)

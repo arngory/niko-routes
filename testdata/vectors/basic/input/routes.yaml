@@ -1,2 +1,5 @@
 # TEST VECTOR input (docs/FORMAT.md): documentation names and addresses only.
 records_license: CC0-1.0
+# Ranges no set may hold; the repository's own list has the private,
+# special-purpose and bogon ranges. A documentation range here, unused above.
+reserved: [2001:db8:ffff::/48]
