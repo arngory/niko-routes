@@ -1,0 +1,125 @@
+name: Freshness
+
+# timestamp.json, signed daily with the freshness key (rules-v1 §3.2, §3.3;
+# docs/FORMAT.md §5): the newest version's manifest, its SHA-256, the signing
+# time and expires 14 days later, committed to the branch timestamp.
+#
+# The key is in the environment lists-freshness, which admits main only:
+#   FRESHNESS_MINISIGN_KEY       the freshness secret key file, whole
+#   FRESHNESS_MINISIGN_PASSWORD  its password (empty for a key without one)
+# Schedule only: no workflow_dispatch, no pull_request_target (§3.3), and the
+# job requires the schedule event itself, since an environment restricts
+# branches, not events. Without the key the job fails and nothing is signed.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freshness
+  cancel-in-progress: false
+
+env:
+  EPOCH: 1
+
+jobs:
+  timestamp:
+    if: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: lists-freshness
+    # To push the branch timestamp. Tags m* it cannot push: the tag ruleset
+    # admits only the release's token (§2.6).
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/apt-install.sh minisign
+      # The newest version of this epoch, checked as a reader checks it
+      # before anything is signed: the lists key, the trusted comment, the
+      # tag equal to the manifest's epoch and version, and the freshness key
+      # among those the manifest lists.
+      - name: The newest version
+        id: manifest
+        run: |
+          set -euo pipefail
+          refs=$(git ls-remote --tags origin "refs/tags/m${EPOCH}.*")
+          last=$(printf '%s\n' "$refs" | sed -n "s|^[0-9a-f]*\trefs/tags/m${EPOCH}\.\([1-9][0-9]*\)$|\1|p" | sort -n | tail -n 1)
+          if [ -z "$last" ]; then
+            echo "::notice::no version m${EPOCH}.* yet: nothing to sign"
+            echo "none=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="m${EPOCH}.${last}"
+          # the commit: the peeled line of an annotated tag, else the tag's own
+          sha=$(printf '%s\n' "$refs" | awk -v r="refs/tags/${tag}^{}" '$2 == r {print $1}')
+          [ -n "$sha" ] || sha=$(printf '%s\n' "$refs" | awk -v r="refs/tags/${tag}" '$2 == r {print $1}')
+          git fetch -q --depth 1 origin "$sha"
+          git show "$sha:manifest.json" > "$RUNNER_TEMP/manifest.json"
+          git show "$sha:manifest.json.minisig" > "$RUNNER_TEMP/manifest.json.minisig"
+          minisign -Vm "$RUNNER_TEMP/manifest.json" -P "$(sed -n 2p keys/lists.pub)" | tee "$RUNNER_TEMP/v"
+          grep -Fqx "Trusted comment: niko-routes manifest ${last}" "$RUNNER_TEMP/v"
+          test "$(jq -r .epoch "$RUNNER_TEMP/manifest.json")" = "$EPOCH"
+          test "$(jq -r .version "$RUNNER_TEMP/manifest.json")" = "$last"
+          jq -e --arg k "$(sed -n 2p keys/freshness.pub)" '.freshness_keys | index($k) != null' "$RUNNER_TEMP/manifest.json"
+          # not below the version the branch timestamp names now
+          if git fetch -q --depth 1 origin refs/heads/timestamp:refs/remotes/origin/timestamp 2> /dev/null; then
+            prev=$(git show origin/timestamp:timestamp.json | jq -r .manifest.version)
+            [ "$last" -ge "$prev" ] || { echo "m${EPOCH}.${last} is below the version ${prev} already signed"; exit 1; }
+          fi
+          echo "version=$last" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/manifest.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Sign
+        if: ${{ steps.manifest.outputs.none != 'true' }}
+        env:
+          FRESHNESS_MINISIGN_KEY: ${{ secrets.FRESHNESS_MINISIGN_KEY }}
+          FRESHNESS_MINISIGN_PASSWORD: ${{ secrets.FRESHNESS_MINISIGN_PASSWORD }}
+          VERSION: ${{ steps.manifest.outputs.version }}
+          SHA256: ${{ steps.manifest.outputs.sha256 }}
+        run: |
+          test -n "$FRESHNESS_MINISIGN_KEY" || { echo "FRESHNESS_MINISIGN_KEY is not set in lists-freshness: nothing signed"; exit 1; }
+          umask 077
+          key="$RUNNER_TEMP/freshness.key"
+          trap 'rm -f "$key" "$key.pub"' EXIT
+          printf '%s\n' "$FRESHNESS_MINISIGN_KEY" | tr -d '\r' | sed -e 's/[[:space:]]*$//' -e '/^$/d' > "$key"
+          if [ "$(wc -l < "$key")" -eq 1 ]; then
+            sed -i '1i untrusted comment: minisign secret key' "$key"
+          fi
+          printf '%s\n' "$FRESHNESS_MINISIGN_PASSWORD" | minisign -R -s "$key" -p "$key.pub" > /dev/null
+          if [ "$(sed -n 2p "$key.pub")" != "$(sed -n 2p keys/freshness.pub)" ]; then
+            echo "FRESHNESS_MINISIGN_KEY is not the key of keys/freshness.pub: nothing signed"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/ts"
+          signed=$(date +%s)
+          # canonical JSON (FORMAT.md §3): keys sorted, no whitespace, no final newline
+          printf '{"expires":%d,"manifest":{"sha256":"%s","version":%d},"signed":%d,"v":1}' \
+            $(( signed + 14 * 24 * 3600 )) "$SHA256" "$VERSION" "$signed" > "$RUNNER_TEMP/ts/timestamp.json"
+          printf '%s\n' "$FRESHNESS_MINISIGN_PASSWORD" |
+            minisign -S -s "$key" -m "$RUNNER_TEMP/ts/timestamp.json" -x "$RUNNER_TEMP/ts/timestamp.json.minisig" \
+              -t "niko-routes timestamp ${signed}"
+          minisign -Vm "$RUNNER_TEMP/ts/timestamp.json" -x "$RUNNER_TEMP/ts/timestamp.json.minisig" \
+            -P "$(sed -n 2p keys/freshness.pub)" | tee "$RUNNER_TEMP/v"
+          grep -Fqx "Trusted comment: niko-routes timestamp ${signed}" "$RUNNER_TEMP/v"
+      # The branch holds timestamp.json and its signature alone. Its
+      # integrity is the signatures', not the branch's (§3.3).
+      - name: Commit to timestamp
+        if: ${{ steps.manifest.outputs.none != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ts"
+          git init -q -b timestamp
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin refs/heads/timestamp; then
+            git reset -q --soft FETCH_HEAD
+          fi
+          git add timestamp.json timestamp.json.minisig
+          git -c user.name="niko-routes freshness" -c user.email="freshness@niko-routes.invalid" \
+            commit -q -m "timestamp $(jq -r .signed timestamp.json)"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/timestamp

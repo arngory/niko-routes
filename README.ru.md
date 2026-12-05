@@ -144,8 +144,13 @@ Relay выпускает наружу адреса назначения набо
   ключа превратились бы в один. Окружение пускает только ветку `main`; сама задача подписи требует
   `github.ref == 'refs/heads/main'` и `github.event_name == 'workflow_dispatch'`, а в её workflow нет триггеров
   `pull_request` и `pull_request_target`. Запуск начинает и одобряет владелец («Prevent self-reviews» выключено,
-  пока другого проверяющего нет). Открытый ключ — в `keys/lists.pub` здесь и в сборки Niko и raycontrol;
+  пока другого проверяющего нет). Открытый ключ — в `keys/lists.pub` здесь и в сборки Niko и raycontrol. В том же
+  окружении — `LISTS_TAG_TOKEN`, токен, которому можно ставить теги `m*` (fine-grained токен или токен GitHub App,
+  contents на чтение и запись в этом репозитории); набор правил тегов разрешает создавать `m*` только ему, поэтому
+  задача свежести, у которой `GITHUB_TOKEN` с `contents: write`, этого не может;
 - ключ свежести: `minisign -G` так же; секретный ключ — в окружение `lists-freshness` как
   `FRESHNESS_MINISIGN_KEY`, его пароль — как `FRESHNESS_MINISIGN_PASSWORD`. У этого окружения нет проверяющих
   (задача идёт по расписанию каждый день), и оно пускает только `main`; открытый ключ — в `keys/freshness.pub`, и
   он перечислен в `manifest.json`.
+
+Формат для читателей, с подписанными тестовыми векторами: [docs/FORMAT.md](docs/FORMAT.md) (по-английски).
