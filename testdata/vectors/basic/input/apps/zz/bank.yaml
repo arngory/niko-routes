@@ -1,0 +1,17 @@
+# TEST VECTOR: an app (Android and Windows) in country zz, inside-only, that
+# uses every field: an AS of its own, a subnet, a CDN with its CNAME target.
+name: Example Bank
+country: zz
+kind: inside-only
+android:
+  - package: example.bank.app
+    cert_sha256:
+      - 1111111111111111111111111111111111111111111111111111111111111111
+windows: [ExampleBank.exe]
+domains: [bank.example, bank-static.example]
+asn: [64500]
+cidr: [192.0.2.0/25]
+cdn: [testcdn]
+cname: [bank.testcdn.example]
+superapp: false
+evidence: ["https://bank.example/docs/network (TEST VECTOR)"]

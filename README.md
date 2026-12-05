@@ -111,15 +111,16 @@ Two keys, as the content and timestamp roles in TUF:
 
 - the **lists key** signs `manifest.json` on a release, after reviewed PRs, with a human approving the job. Its
   public keys are built into the Niko client and raycontrol only and change only with their releases;
-- the **freshness key** signs a small `timestamp.json` (the manifest's version and SHA-256, the signing time and
-  `expires`, at most 14 days later) every day, committed to the unprotected `timestamp` branch. The key lives in
-  a GitHub environment open only to the `main` branch, not in repository secrets; the job itself requires
-  `github.event_name == 'schedule'`, and the workflow has no `pull_request_target` or `workflow_dispatch` trigger.
+- the **freshness key** signs a small `timestamp.json` (the epoch, the manifest's version and SHA-256, the signing
+  time and `expires`, exactly 14 days later) every day and right after each release, committed to the unprotected
+  branch `timestamp-e<epoch>`. The key lives in a GitHub environment open only to the `main` branch, not in
+  repository secrets; the job itself requires the schedule or a call from the release workflow on `main`, and the
+  workflow has no `pull_request_target` or `workflow_dispatch` trigger.
   Its public keys are listed in the signed manifest. A leak of it can only keep an old version alive, never change
   the lists.
 
-The manifest may carry several signatures, one `.minisig` per key id; a reader accepts it if any trusted lists key
-verifies. A reader checks the manifest first (the lists key, its epoch, a version not below the one it accepted in
+The manifest carries one signature per lists key, `manifest.json.<key id>.minisig`; a reader accepts it if any
+trusted lists key verifies. A reader checks the manifest first (the lists key, its epoch, a version not below the one it accepted in
 that epoch), then `timestamp.json` under the freshness keys that manifest lists.
 
 ## Contributing
@@ -146,8 +147,12 @@ Current keys, epoch 1: lists key `352369B3BF839B6E` (`keys/lists.pub`), freshnes
   itself requires `github.ref == 'refs/heads/main'` and `github.event_name == 'workflow_dispatch'`, and its
   workflow has no `pull_request` or `pull_request_target` trigger. The owner starts the run and approves it
   ("Prevent self-reviews" off while there is no other reviewer). The public key goes into `keys/lists.pub` here
-  and into the Niko and raycontrol builds;
+  and into the Niko and raycontrol builds. The same environment holds `LISTS_TAG_TOKEN`, a token that may push
+  tags `m*` (a fine-grained token or a GitHub App's, contents read and write on this repository); the tag ruleset
+  lets only it create `m*`, so the freshness job, whose `GITHUB_TOKEN` has `contents: write`, cannot;
 - freshness key: `minisign -G` the same way; the secret key goes into the environment `lists-freshness` as
   `FRESHNESS_MINISIGN_KEY`, its password as `FRESHNESS_MINISIGN_PASSWORD`. That environment has no reviewers
   (the job runs daily on a schedule) and admits `main` only; the public key goes into `keys/freshness.pub` and
   is listed in `manifest.json`.
+
+The format the readers code against, with signed test vectors: [docs/FORMAT.md](docs/FORMAT.md).

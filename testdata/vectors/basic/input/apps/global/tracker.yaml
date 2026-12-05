@@ -1,0 +1,6 @@
+# TEST VECTOR: ads and trackers bound to no country (apps/global/, no country
+# field): the set's tag is "ads".
+name: Example Tracker
+kind: ads
+domains: [tracker.example]
+evidence: ["https://tracker.example/ (TEST VECTOR)"]

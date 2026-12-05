@@ -1,0 +1,17 @@
+name: Signal
+country: ru
+kind: blocked
+android:
+  - package: org.thoughtcrime.securesms
+    # signal.org/android/apk: the 4096-bit certificate, and the 1024-bit one
+    # older apksigner versions show (the key was rotated, not compromised).
+    cert_sha256:
+      - 4be4f6cd5be844083e900279dc822af65a547fecc26aba7ff1f5203a45518cd8
+      - 29f34e5f27f211b424bc5bf9d67162c0eafba2da35af35c16416fc446276ba26
+windows: [Signal.exe]
+domains: [signal.org, signal.art, signal.group, signal.link, signal.me, signal.tube]
+evidence:
+  - https://signal.org/android/apk/ (package and signing certificates)
+  - https://support.signal.org/hc/en-us/articles/360007320291-Firewall-and-Internet-settings (the domains)
+  - https://github.com/signalapp/Signal-Desktop/blob/c1bd1e308ca5339577d55b7380f183ab3040bdcc/package.json (productName "Signal", the Windows program Signal.exe)
+  - https://meduza.io/en/news/2024/08/09/russia-begins-blocking-the-messenger-signal (blocked in Russia since 2024-08-09)

@@ -1,0 +1,118 @@
+name: Build
+
+# What a pull request does to the lists (rules-v1 §2.2, docs/FORMAT.md): the
+# records are checked, the sets are built twice and must be equal byte for
+# byte, every .srs is read back against its text form, the vectors are
+# rebuilt and compared, and minisign itself checks the vectors' signatures.
+# Labels count (the superapp review), so a label change runs it again.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lists
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Go from go.mod's toolchain line; no cache, so nothing a pull request
+      # writes is read by another run.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Vet and test
+        run: |
+          umask 022
+          go vet ./...
+          go test -race -count=1 ./...
+      # The paths the pull request changes, renames as two paths: the
+      # superapp review and the outside contributor's limit read them.
+      - name: Changed paths
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: git diff --no-renames --name-only "origin/$BASE_REF...$HEAD" | tee "$RUNNER_TEMP/changed"
+      # README "Contributing": a pull request from outside the maintainers
+      # may change records under apps/ only.
+      - name: Outside contributors change apps/ only
+        if: >-
+          ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) }}
+        run: |
+          if grep -Ev '^apps/([a-z]{2}|global)/[a-z0-9-]+\.yaml$' "$RUNNER_TEMP/changed"; then
+            echo "a pull request from outside the maintainers may change apps/<country>/<id>.yaml only (the paths above)"
+            exit 1
+          fi
+      # rules-v1 §2.2: a superapp in inside-only, or what it is built from
+      # (data/, cdn/), changes only with the label "superapp-reviewed".
+      - name: Check the records
+        env:
+          REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'superapp-reviewed') }}
+        run: go run ./cmd/routes-build check -changed "$RUNNER_TEMP/changed" -superapp-reviewed="$REVIEWED"
+      - name: Build twice, equal byte for byte
+        run: |
+          issued=$(git log -1 --format=%ct HEAD)
+          for d in a b; do
+            go run ./cmd/routes-build build -out "$RUNNER_TEMP/$d" -epoch 1 -version 1 -issued "$issued"
+          done
+          diff -r "$RUNNER_TEMP/a" "$RUNNER_TEMP/b"
+          ls -l "$RUNNER_TEMP/a"
+
+  # The reference minisign reads the vectors' keys and signs exactly the
+  # bytes the Go code signed; it verifies the vectors' signatures. A reader
+  # that uses minisign or its libraries agrees with the vectors.
+  minisign:
+    name: minisign interop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/apt-install.sh minisign
+      - name: Vectors under minisign
+        run: |
+          v=testdata/vectors/basic
+          e="$v/expected" k="$v/keys"
+          id=$(.github/scripts/minisign-keyid.sh "$k/TEST-ONLY-lists.pub")
+          epoch=$(jq -r .epoch "$e/manifest.json")
+          version=$(jq -r .version "$e/manifest.json")
+          minisign -Vm "$e/manifest.json" -x "$e/manifest.json.$id.minisig" -p "$k/TEST-ONLY-lists.pub" | tee "$RUNNER_TEMP/m"
+          grep -Fqx "Trusted comment: niko-routes manifest m${epoch}.${version}" "$RUNNER_TEMP/m"
+          cmp "$e/manifest.json.minisig" "$e/manifest.json.$id.minisig"
+          minisign -Vm "$e/timestamp.json" -p "$k/TEST-ONLY-freshness.pub" | tee "$RUNNER_TEMP/t"
+          signed=$(jq -r .signed "$e/timestamp.json")
+          grep -Fqx "Trusted comment: niko-routes timestamp m${epoch}.${version} ${signed}" "$RUNNER_TEMP/t"
+          # the CLI signs the same bytes the Go code signed
+          minisign -S -s "$k/TEST-ONLY-lists.key" -m "$e/manifest.json" -x "$RUNNER_TEMP/m.minisig" \
+            -t "niko-routes manifest m${epoch}.${version}" < /dev/null
+          cmp "$RUNNER_TEMP/m.minisig" "$e/manifest.json.$id.minisig"
+          minisign -S -s "$k/TEST-ONLY-freshness.key" -m "$e/timestamp.json" -x "$RUNNER_TEMP/t.minisig" \
+            -t "niko-routes timestamp m${epoch}.${version} ${signed}" < /dev/null
+          cmp "$RUNNER_TEMP/t.minisig" "$e/timestamp.json.minisig"
+      # The refusal vectors' signatures hold under minisign, so their
+      # refusal is by the rule, not by the signature. The legacy one is left
+      # out: it is refused for its form, whatever a minisign version says.
+      - name: Refusal vectors are validly signed
+        run: |
+          r=testdata/vectors/refuse k=testdata/vectors/basic/keys
+          for f in "$r"/*.json; do
+            n=$(basename "$f" .json)
+            case "$n" in
+              manifest-legacy-signature) continue ;;
+              manifest-*) pub="$k/TEST-ONLY-lists.pub" ;;
+              *) pub="$k/TEST-ONLY-freshness.pub" ;;
+            esac
+            minisign -Vqm "$f" -x "$f.minisig" -p "$pub" || { echo "$n: signature does not verify"; exit 1; }
+          done

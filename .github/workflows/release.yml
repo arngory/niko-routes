@@ -1,0 +1,173 @@
+name: Release
+
+# A version of the lists (rules-v1 §2.6, §3.3; docs/FORMAT.md): build from
+# main, sign manifest.json with the lists key, commit the version and tag it
+# m<epoch>.<version>, then have freshness.yml sign a timestamp naming it at
+# once (FORMAT.md §1: readers look at a few tags above their version, and
+# always at the one the timestamp names). The owner starts it by hand and
+# approves the signing job in the environment lists-release, which holds:
+#   LISTS_MINISIGN_KEY       the lists secret key file, whole (minisign -G)
+#   LISTS_MINISIGN_PASSWORD  its password (empty for a key without one)
+#   LISTS_TAG_TOKEN          a token that may push tags m*: the only one that
+#                            can, so the freshness job cannot (§2.6)
+# Without any of them the job fails and nothing is signed or pushed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time: two would both take the same next version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  EPOCH: 1
+
+jobs:
+  # No secrets here: the Go build and its modules run apart from the key.
+  build:
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The next version: one above the largest canonical tag of this epoch
+      # (decimal, no leading zeros, FORMAT.md §1); 1 if there is none.
+      - id: version
+        run: |
+          last=$(git ls-remote --tags origin "refs/tags/m${EPOCH}.*" | sed -n "s|^[0-9a-f]*\trefs/tags/m${EPOCH}\.\([1-9][0-9]*\)$|\1|p" | sort -n | tail -n 1)
+          version=$(( ${last:-0} + 1 ))
+          echo "last m${EPOCH}.${last:-none}, this one m${EPOCH}.${version}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          umask 022
+          go test -count=1 ./...
+          go run ./cmd/routes-build build -out dist -epoch "$EPOCH" -version "$VERSION" -issued "$(git log -1 --format=%ct HEAD)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # The lists key: minisign from the distribution, git, jq. No code of the
+  # repository runs while the key is here.
+  sign:
+    needs: build
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: lists-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: .github/scripts/apt-install.sh minisign
+      - name: The manifest is the one built
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          test "$(jq -r .epoch dist/manifest.json)" = "$EPOCH"
+          test "$(jq -r .version dist/manifest.json)" = "$VERSION"
+          # every file the manifest lists, by size and SHA-256, and nothing else
+          jq -r '.files[] | "\(.sha256)  \(.name)"' dist/manifest.json > "$RUNNER_TEMP/sums"
+          (cd dist && sha256sum --strict -c "$RUNNER_TEMP/sums")
+          test "$(find dist -type f | wc -l)" -eq $(( $(wc -l < "$RUNNER_TEMP/sums") + 1 ))
+      - name: Sign
+        env:
+          LISTS_MINISIGN_KEY: ${{ secrets.LISTS_MINISIGN_KEY }}
+          LISTS_MINISIGN_PASSWORD: ${{ secrets.LISTS_MINISIGN_PASSWORD }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          test -n "$LISTS_MINISIGN_KEY" || { echo "LISTS_MINISIGN_KEY is not set in lists-release: nothing signed"; exit 1; }
+          umask 077
+          key="$RUNNER_TEMP/lists.key"
+          trap 'rm -f "$key" "$key.pub"' EXIT
+          printf '%s\n' "$LISTS_MINISIGN_KEY" | tr -d '\r' | sed -e 's/[[:space:]]*$//' -e '/^$/d' > "$key"
+          if [ "$(wc -l < "$key")" -eq 1 ]; then
+            sed -i '1i untrusted comment: minisign secret key' "$key"
+          fi
+          pinned=$(sed -n 2p keys/lists.pub)
+          # minisign reads the password from stdin when it is not a terminal
+          printf '%s\n' "$LISTS_MINISIGN_PASSWORD" | minisign -R -s "$key" -p "$key.pub" > /dev/null
+          if [ "$(sed -n 2p "$key.pub")" != "$pinned" ]; then
+            echo "LISTS_MINISIGN_KEY is not the key of keys/lists.pub: nothing signed"
+            exit 1
+          fi
+          # manifest.json.<key ID>.minisig is what readers read; manifest.json.minisig
+          # is a byte copy for a person with the minisign CLI (FORMAT.md §2)
+          id=$(.github/scripts/minisign-keyid.sh keys/lists.pub)
+          printf '%s\n' "$LISTS_MINISIGN_PASSWORD" |
+            minisign -S -s "$key" -m dist/manifest.json -x "dist/manifest.json.$id.minisig" -t "niko-routes manifest m${EPOCH}.${VERSION}"
+          cp "dist/manifest.json.$id.minisig" dist/manifest.json.minisig
+      - name: Verify against the pinned key
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          id=$(.github/scripts/minisign-keyid.sh keys/lists.pub)
+          minisign -Vm dist/manifest.json -x "dist/manifest.json.$id.minisig" -P "$(sed -n 2p keys/lists.pub)" | tee "$RUNNER_TEMP/v"
+          grep -Fqx "Trusted comment: niko-routes manifest m${EPOCH}.${VERSION}" "$RUNNER_TEMP/v"
+          cmp dist/manifest.json.minisig "dist/manifest.json.$id.minisig"
+      # The version is a commit on top of the built one, with the files at
+      # its root, reachable only from its tag (FORMAT.md §1).
+      - name: Commit and tag
+        env:
+          LISTS_TAG_TOKEN: ${{ secrets.LISTS_TAG_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          test -n "$LISTS_TAG_TOKEN" || { echo "LISTS_TAG_TOKEN is not set in lists-release: nothing pushed"; exit 1; }
+          tag="m${EPOCH}.${VERSION}"
+          for f in dist/*; do
+            cp "$f" .
+            git add -- "${f#dist/}"
+          done
+          git -c user.name="niko-routes release" -c user.email="release@niko-routes.invalid" \
+            commit -q -m "lists ${tag}" -m "Built from ${GITHUB_SHA}, run ${GITHUB_RUN_ID}."
+          git tag "$tag"
+          git push "https://x-access-token:${LISTS_TAG_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${tag}"
+
+  # A timestamp naming the new version, signed by freshness.yml's own job in
+  # its own environment (lists-freshness): no secret passes from here. The
+  # call needs contents: write for that job to push timestamp-e<epoch>.
+  timestamp:
+    needs: sign
+    permissions:
+      contents: write
+    uses: ./.github/workflows/freshness.yml
+
+  # What a reader does, with the Go verifier, on the pushed tag and the
+  # timestamp that names it.
+  verify:
+    needs: [build, sign, timestamp]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/m${{ env.EPOCH }}.${{ needs.build.outputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          git fetch -q --depth 1 origin "refs/heads/timestamp-e${EPOCH}"
+          git show FETCH_HEAD:timestamp.json > timestamp.json
+          git show FETCH_HEAD:timestamp.json.minisig > timestamp.json.minisig
+          go run ./cmd/routes-build verify -dir . -epoch "$EPOCH" -lists-pub keys/lists.pub
+          go run ./cmd/routes-build readback -dir . -epoch "$EPOCH"

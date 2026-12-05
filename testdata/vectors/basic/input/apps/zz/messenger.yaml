@@ -1,0 +1,13 @@
+# TEST VECTOR: an app blocked in zz, with a signing key rotated once (two
+# certificates in its lineage) and an IPv6 subnet.
+name: Example Messenger
+country: zz
+kind: blocked
+android:
+  - package: example.messenger
+    cert_sha256:
+      - bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      - aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+domains: [messenger.example, xn--e1afmkfd.example]
+cidr: [2001:db8:1::/48]
+evidence: ["https://messenger.example/ (TEST VECTOR)"]
