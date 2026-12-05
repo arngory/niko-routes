@@ -1,0 +1,6 @@
+# TEST VECTOR: a service (names only, no app) blocked in zz.
+name: Example News
+country: zz
+kind: blocked
+domains: [news.example]
+evidence: ["https://news.example/ (TEST VECTOR)"]

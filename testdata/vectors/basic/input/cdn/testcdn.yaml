@@ -1,0 +1,5 @@
+# TEST VECTOR: a CDN provider of the closed list, its published ranges.
+name: Test CDN
+cidr: [198.51.100.0/24, 2001:db8:cd::/48]
+evidence: ["https://testcdn.example/ips (TEST VECTOR)"]
+license: CC0-1.0
