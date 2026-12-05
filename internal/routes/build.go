@@ -34,6 +34,18 @@ const (
 	MaxTimestamp = 4 << 10
 	MaxSig       = 4 << 10
 	MaxVersion   = 1 << 53
+	// MaxTag is the longest tag the builder makes (FORMAT §6); a reader
+	// leaves out a file whose tag is longer than MaxReadTag.
+	MaxTag     = 64
+	MaxReadTag = 128
+	// The builder's bounds on a record (FORMAT §6); readers check none of
+	// them beyond the file's size.
+	MaxName     = 128 // bytes of a display name
+	MaxPackage  = 255 // bytes of an Android package name
+	MaxCerts    = 16  // certificates of a package
+	MaxPackages = 64  // Android packages of a record
+	MaxPrograms = 64  // Windows programs of a record
+	MaxProgram  = 255 // bytes of a Windows program's file name
 	// FreshnessPeriod is how long a timestamp holds at most (§3.2).
 	FreshnessPeriod = 14 * 24 * 3600
 )
@@ -199,6 +211,9 @@ func Build(r *Repo, p Params) (map[string][]byte, error) {
 		s := sets[tag]
 		if !ValidTag(tag) {
 			return nil, fmt.Errorf("tag %q is not a valid tag", tag)
+		}
+		if len(tag) > MaxTag {
+			return nil, fmt.Errorf("tag %q: longer than %d bytes", tag, MaxTag)
 		}
 		suffixes := sorted(s.suffixes)
 		cidrs := collapse(s.prefixes)

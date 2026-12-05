@@ -50,6 +50,9 @@ func Validate(r *Repo, opt Options) error {
 		if !reID.MatchString(c.ID) {
 			add(c.Path, "file name: want [a-z0-9-]")
 		}
+		if tag := "cdn-" + c.ID; len(tag) > MaxTag {
+			add(c.Path, "tag %s: longer than %d bytes (FORMAT §6): a shorter file name", tag, MaxTag)
+		}
 		if c.Name == "" {
 			add(c.Path, "name is empty")
 		}
@@ -129,8 +132,21 @@ func Validate(r *Repo, opt Options) error {
 		if !reID.MatchString(rec.ID) {
 			add(p, "file name: want [a-z0-9-]")
 		}
+		// The record's own set is <cc>.<id> or global.<id> (FORMAT §6).
+		if tag := rec.Dir + "." + rec.ID; len(tag) > MaxTag {
+			add(p, "tag %s: longer than %d bytes (FORMAT §6): a shorter file name", tag, MaxTag)
+		}
 		if rec.Name == "" || strings.ContainsFunc(rec.Name, func(c rune) bool { return c < 0x20 || c == 0x7f || c == 0x2028 || c == 0x2029 }) {
 			add(p, "name is empty or holds a control character")
+		}
+		if len(rec.Name) > MaxName {
+			add(p, "name: longer than %d bytes", MaxName)
+		}
+		if len(rec.Android) > MaxPackages {
+			add(p, "more than %d android packages", MaxPackages)
+		}
+		if len(rec.Windows) > MaxPrograms {
+			add(p, "more than %d windows programs", MaxPrograms)
 		}
 		switch {
 		case rec.Dir == Global:
@@ -163,8 +179,11 @@ func Validate(r *Repo, opt Options) error {
 		}
 		pkgs := map[string]bool{}
 		for _, a := range rec.Android {
-			if !rePackage.MatchString(a.Package) {
-				add(p, "android package %q: not a package name", a.Package)
+			if !rePackage.MatchString(a.Package) || len(a.Package) > MaxPackage {
+				add(p, "android package %q: not a package name of at most %d bytes", a.Package, MaxPackage)
+			}
+			if len(a.CertSHA256) > MaxCerts {
+				add(p, "android package %q: more than %d cert_sha256", a.Package, MaxCerts)
 			}
 			if pkgs[a.Package] {
 				add(p, "android package %q twice", a.Package)
@@ -190,7 +209,7 @@ func Validate(r *Repo, opt Options) error {
 			add(p, "a windows program twice")
 		}
 		for _, w := range rec.Windows {
-			if !reExe.MatchString(w) {
+			if !reExe.MatchString(w) || len(w) > MaxProgram {
 				add(p, "windows %q: want a file name ending in .exe", w)
 			}
 			// Windows file names are case-insensitive.

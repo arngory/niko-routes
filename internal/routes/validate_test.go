@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -73,6 +74,33 @@ func TestValidate(t *testing.T) {
 			r.Records[1].Windows = []string{"bank.exe"}
 		}},
 		{"kind", "kind", func(r *Repo, _ *Options) { r.Records[1].Kind = "other" }},
+		// A record's own tag zz.<id> and a CDN's cdn-<id>: at most MaxTag bytes (FORMAT §6).
+		{"tag too long", "longer than 64 bytes", func(r *Repo, _ *Options) { r.Records[1].ID = strings.Repeat("n", MaxTag-2) }},
+		// The builder's bounds on a record (FORMAT §6).
+		{"name too long", "name: longer than 128 bytes", func(r *Repo, _ *Options) { r.Records[1].Name = strings.Repeat("N", MaxName+1) }},
+		{"package too long", "at most 255 bytes", func(r *Repo, _ *Options) {
+			r.Records[0].Android[0].Package = "example." + strings.Repeat("b", MaxPackage-7)
+		}},
+		{"too many certs", "more than 16 cert_sha256", func(r *Repo, _ *Options) {
+			for i := range MaxCerts {
+				r.Records[0].Android[0].CertSHA256 = append(r.Records[0].Android[0].CertSHA256, fmt.Sprintf("%064x", i+2))
+			}
+		}},
+		{"too many packages", "more than 64 android packages", func(r *Repo, _ *Options) {
+			for i := range MaxPackages {
+				r.Records[0].Android = append(r.Records[0].Android, Android{Package: fmt.Sprintf("example.p%d", i), CertSHA256: []string{strings.Repeat("1", 64)}})
+			}
+		}},
+		{"too many programs", "more than 64 windows programs", func(r *Repo, _ *Options) {
+			for i := range MaxPrograms + 1 {
+				r.Records[1].Windows = append(r.Records[1].Windows, fmt.Sprintf("p%d.exe", i))
+			}
+		}},
+		{"program too long", "ending in .exe", func(r *Repo, _ *Options) { r.Records[1].Windows = []string{strings.Repeat("p", MaxProgram) + ".exe"} }},
+		{"cdn tag too long", "longer than 64 bytes", func(r *Repo, _ *Options) {
+			r.CDNs[0].ID = strings.Repeat("c", MaxTag-3)
+			r.Records[0].CDN = []string{r.CDNs[0].ID}
+		}},
 		{"country not its directory", "not its directory", func(r *Repo, _ *Options) { r.Records[1].Country = "ru" }},
 		{"global with country", "has no country", func(r *Repo, _ *Options) {
 			r.Records[1].Dir, r.Records[1].Kind = Global, KindAds

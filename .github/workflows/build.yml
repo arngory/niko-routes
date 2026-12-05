@@ -104,13 +104,15 @@ jobs:
       # The refusal vectors' signatures hold under minisign, so their
       # refusal is by the rule, not by the signature. The legacy one is left
       # out: it is refused for its form, whatever a minisign version says.
+      # entries-* are <tag>.entries.json files, which carry no signature of
+      # their own: the signed manifest names their SHA-256 (FORMAT §4).
       - name: Refusal vectors are validly signed
         run: |
           r=testdata/vectors/refuse k=testdata/vectors/basic/keys
           for f in "$r"/*.json; do
             n=$(basename "$f" .json)
             case "$n" in
-              manifest-legacy-signature) continue ;;
+              manifest-legacy-signature | entries-*) continue ;;
               manifest-*) pub="$k/TEST-ONLY-lists.pub" ;;
               *) pub="$k/TEST-ONLY-freshness.pub" ;;
             esac
