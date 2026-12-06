@@ -142,13 +142,22 @@ jobs:
           git push "https://x-access-token:${LISTS_TAG_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${tag}"
 
   # A timestamp naming the new version, signed by freshness.yml's own job in
-  # its own environment (lists-freshness): no secret passes from here. The
-  # call needs contents: write for that job to push timestamp-e<epoch>.
+  # its own environment (lists-freshness). The call needs contents: write for
+  # that job to push timestamp-e<epoch>.
+  #
+  # secrets: inherit is what lets that job read its own environment's secrets:
+  # a reusable workflow's environment secret resolves to an empty string unless
+  # the caller passes secrets (GitHub's "Reuse workflows"), and the run of
+  # 2026-12-06 failed so, "FRESHNESS_MINISIGN_KEY is not set". It hands over
+  # the caller's repository and organization secrets (there are none) and
+  # never lists-release's: an environment's secrets reach only a job that
+  # names that environment, and the called job names lists-freshness.
   timestamp:
     needs: sign
     permissions:
       contents: write
     uses: ./.github/workflows/freshness.yml
+    secrets: inherit
 
   # What a reader does, with the Go verifier, on the pushed tag and the
   # timestamp that names it.

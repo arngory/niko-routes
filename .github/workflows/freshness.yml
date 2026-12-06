@@ -13,9 +13,10 @@ name: Freshness
 # environment restricts branches, not events, so the job itself requires
 # either the schedule or a call from release.yml on main: a call keeps the
 # caller's event (workflow_dispatch) and workflow_ref, and only the release,
-# whose run the owner approves in lists-release, matches. The release passes
-# no secret: this job takes the freshness key from its own environment, and
-# the release's jobs never see it, nor this job the lists key. Without the key
+# whose run the owner approves in lists-release, matches. The release calls
+# it with secrets: inherit, without which GitHub gives this job's environment
+# secrets as empty strings; the freshness key still comes from lists-freshness
+# only, the release's jobs never see it, nor this job the lists key. Without the key
 # the job fails and nothing is signed.
 on:
   schedule:
