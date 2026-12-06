@@ -1,0 +1,7 @@
+suffix:linkedin.com
+suffix:signal.art
+suffix:signal.group
+suffix:signal.link
+suffix:signal.me
+suffix:signal.org
+suffix:signal.tube
