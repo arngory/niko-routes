@@ -90,8 +90,9 @@ reader checking GitHub for the newest release looks only at its own epoch's tags
 The server reads only this form and the client only `.srs`. Both come from one commit in one CI run, and both
 are listed in the manifest.
 
-**Country sets.** `country-<cc>.txt`, `kind: country`, `form: text` only, with `cidr:` lines alone, merged and
-collapsed:
+**Country sets.** `country-<cc>.srs` and `country-<cc>.txt`, `kind: country`, the same addresses in both forms (the
+node's mirror serves clients the srs, a relay reads the text), with `cidr:` lines alone, merged and collapsed; no
+address is in two countries' sets:
 
 - an address is in a country's set only when **both** sources place it there: the RIR delegations
   (delegated-extended of all five RIRs) **and** IPinfo Lite. An intersection, not a union: a foreign address
