@@ -134,7 +134,13 @@ Niko team; the lists key is held by the owner. Outside PRs are welcome within th
 - every change is a PR with `evidence`, reviewed by two maintainers;
 - `inside-only` entries get the strictest review: they send traffic past the foreign exit, directly or through a
   relay in the user's country;
-- third-party lists may be used as input to CI, never shipped as they are.
+- third-party lists may be used as input to CI, never shipped as they are;
+- `evidence` by risk: for a `blocked` or `ads` entry a link to the line of a third-party list (at a pinned commit)
+  is enough, as a mistake only sends a connection through the proxy or drops it; an `inside-only` entry needs a
+  source of its own (the service's documentation, a traffic capture), as a relay lets the app out to any address;
+- the records are published under CC BY-SA 4.0 ([NOTICE](NOTICE)). Data under a licence that does not go into CC BY-SA
+  4.0 (GPL-3.0: Chocolate4U, runetfreedom) is a lead for CI alone: an entry from it ships only with evidence of its
+  own, never as the list's line.
 
 ## Setting up the keys (owner)
 

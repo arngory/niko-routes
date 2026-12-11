@@ -1,0 +1,18 @@
+niko-routes: rule lists for Niko.
+
+The records under apps/ and the sets built from them are published under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/.
+The manifest names each file's licence; two kinds of set are under another one whatever the records say:
+
+- country sets (country-<cc>): CC BY-SA 4.0, from the intersection of the RIRs' delegated statistics with IPinfo
+  Lite. IP address data by IPinfo, https://ipinfo.io, under CC BY-SA 4.0;
+- sets with subnets expanded from AS numbers: CC BY 4.0, from RouteViews (University of Oregon Route Views
+  Project, https://www.routeviews.org).
+
+Sources whose data entries may cite or be taken from:
+
+- v2fly/domain-list-community, https://github.com/v2fly/domain-list-community, MIT licence,
+  Copyright (c) 2018-2019 V2Ray (its LICENSE file).
+
+Lists under GPL-3.0 (Chocolate4U/Iran-sing-box-rules, runetfreedom/russia-v2ray-rules-dat) are leads for CI only:
+nothing of them ships, an entry found through them ships with evidence of its own.

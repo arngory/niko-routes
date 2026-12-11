@@ -3,9 +3,9 @@
 # records_license: the SPDX licence of the records' own data, which the
 # manifest names for every set built from them (rules-v1 §2.5: the
 # repository's choice). A set with subnets from RouteViews is CC-BY-4.0 and a
-# country set CC-BY-SA-4.0 whatever this says. CC0-1.0 is a placeholder until
-# the owner chooses; it must be settled before the first release.
-records_license: CC0-1.0
+# country set CC-BY-SA-4.0 whatever this says. The owner's choice of
+# 2026-12-11: CC-BY-SA-4.0, as the country sets, with the sources in NOTICE.
+records_license: CC-BY-SA-4.0
 
 # reserved: ranges no set may hold (rules-v1 §2.4): the IANA special-purpose
 # address registries (RFC 6890 and later), private and documentation ranges
