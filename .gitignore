@@ -1,1 +1,3 @@
 dist/
+# seeds: never in a repository
+*.seed
