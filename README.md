@@ -103,7 +103,8 @@ address is in two countries' sets:
 - IPinfo Lite is CC BY-SA 4.0, so a country set is published under CC BY-SA 4.0 with attribution to IPinfo, here
   and in the manifest;
 - if a country set changes by more than 5 % of its addresses between versions, CI requires a person's explicit
-  mark with a reason in the PR, so a broken source does not slip through.
+  mark (the label `countries-reviewed`) with a reason in the PR, so a broken source does not slip through;
+- a network whose AS is registered in another country is left out, even when both sources give it to the country.
 
 A relay lets out the destinations of its own country's `inside-only` sets and the addresses in
 `country-<its cc>`.

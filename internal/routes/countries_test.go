@@ -6,17 +6,23 @@ import (
 )
 
 const nroTest = `2|nro|20261223|9|0|20261223|+0000
-nro|*|ipv4|*|9|summary
+nro|*|ipv4|*|4|summary
+nro|*|ipv6|*|1|summary
+nro|*|asn|*|3|summary
 ripencc|ZZ|ipv4|198.18.0.0|768|20200101|allocated|a|e-stats
 ripencc|ZZ|ipv4|1.0.0.0|768|20200101|allocated|a|e-stats
 ripencc|ZZ|ipv4|1.1.0.0|256|20200101|reserved|a|e-stats
 ripencc|YY|ipv4|1.2.0.0|256|20200101|assigned|a|e-stats
 ripencc|ZZ|ipv6|2a00:1::|32|20200101|allocated|a|e-stats
-ripencc|ZZ|asn|64500|1|20200101|allocated|a|e-stats
+ripencc|ZZ|asn|1|2|20200101|allocated|a|e-stats
+ripencc|ZZ|asn|13335|1|20200101|allocated|a|e-stats
+ripencc|YY|asn|3|1|20200101|allocated|a|e-stats
 `
 
 const liteTest = `network,country,country_code,continent,continent_code,asn,as_name,as_domain
-1.0.0.0/23,Z,ZZ,X,X,AS1,"A, Inc.",a.example
+1.0.0.0/23,Z,ZZ,X,X,AS2,"A, Inc.",a.example
+1.0.2.208/28,Z,ZZ,X,X,AS3,Abroad,b.example
+1.0.2.192/30,Z,ZZ,X,X,,,
 1.0.2.0/25,Z,ZZ,X,X,AS1,A,a.example
 1.0.2.200,Z,ZZ,X,X,AS1,A,a.example
 1.0.2.128/26,Y,YY,X,X,AS1,A,a.example
@@ -38,7 +44,7 @@ func TestMakeCountries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "cidr:1.0.0.0/24\ncidr:1.0.2.0/25\ncidr:1.0.2.200/32\ncidr:2a00:1::/33\n"
+	want := "cidr:1.0.0.0/24\ncidr:1.0.2.0/25\ncidr:1.0.2.192/30\ncidr:1.0.2.200/32\ncidr:2a00:1::/33\n"
 	if string(got["zz"]) != want {
 		t.Fatalf("got\n%s", got["zz"])
 	}
@@ -48,6 +54,16 @@ func TestMakeCountries(t *testing.T) {
 	minSourceLines = 100
 	if _, err := r.MakeCountries(strings.NewReader(nroTest), strings.NewReader(liteTest), []string{"zz"}); err == nil || !strings.Contains(err.Error(), "cut short") {
 		t.Fatalf("a short source: %v", err)
+	}
+	minSourceLines = 4
+	for name, c := range map[string][3]string{
+		"cut statistics":        {strings.Replace(nroTest, "ripencc|YY|ipv4|1.2.0.0|256|20200101|assigned|a|e-stats\n", "", 1), liteTest, "3 lines of ipv4"},
+		"no summary":            {strings.Replace(nroTest, "nro|*|asn|*|3|summary\n", "", 1), liteTest, "summary says 0"},
+		"another form of an AS": {nroTest, strings.ReplaceAll(liteTest, "AS13335", "13335"), "want AS and a number"},
+	} {
+		if _, err := r.MakeCountries(strings.NewReader(c[0]), strings.NewReader(c[1]), []string{"zz"}); err == nil || !strings.Contains(err.Error(), c[2]) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 	for _, bad := range []string{"ZZ", "../a", ""} {
 		if _, err := r.MakeCountries(strings.NewReader(nroTest), strings.NewReader(liteTest), []string{bad}); err == nil {
@@ -70,5 +86,39 @@ func TestCountryChange(t *testing.T) {
 		if got, err := CountryChange([]byte(old), []byte(in)); err != nil || got != want {
 			t.Errorf("%q: %v %v, want %v", in, got, err, want)
 		}
+	}
+}
+
+// A set that jumps or is gone needs a person's word, for that country alone.
+func TestCheckCountryChanges(t *testing.T) {
+	a, b := []byte("cidr:1.0.0.0/24\n"), []byte("cidr:1.0.0.0/25\n")
+	before := map[string][]byte{"yy": a, "zz": a}
+	for name, c := range map[string]struct {
+		after  map[string][]byte
+		looked string
+		want   string
+	}{
+		"same":            {map[string][]byte{"yy": a, "zz": a, "xx": b}, "", ""},
+		"a jump":          {map[string][]byte{"yy": a, "zz": b}, "", "country zz: 50.0 %"},
+		"looked at":       {map[string][]byte{"yy": a, "zz": b}, "zz", ""},
+		"the other's":     {map[string][]byte{"yy": b, "zz": b}, "zz", "country yy: 50.0 %"},
+		"gone":            {map[string][]byte{"yy": a}, "", "country zz: its set is gone"},
+		"gone, looked at": {map[string][]byte{"yy": a}, "zz", ""},
+	} {
+		_, err := CheckCountryChanges(before, c.after, func(cc string) bool { return cc == c.looked })
+		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
+	}
+}
+
+func TestValidateCountriesApart(t *testing.T) {
+	r := &Repo{Countries: map[string][]string{"yy": {"1.0.0.0/24"}, "zz": {"1.0.0.128/25"}}}
+	if err := Validate(r, Options{}); err == nil || !strings.Contains(err.Error(), "also in another country") {
+		t.Fatal(err)
+	}
+	r.Countries["zz"] = []string{"1.0.1.0/24"}
+	if err := Validate(r, Options{}); err != nil && strings.Contains(err.Error(), "also in another country") {
+		t.Fatal(err)
 	}
 }

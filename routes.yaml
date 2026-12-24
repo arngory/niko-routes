@@ -54,29 +54,62 @@ country_exclude_asn:
   - 14789  # Cloudflare
   - 15169  # Google
   - 16509  # Amazon
+  - 17442  # ChinaNetCenter
+  - 20473  # Vultr
   - 20940  # Akamai
+  - 21030  # CDNnow
+  - 21859  # Zenlayer
+  - 24424  # Google (China)
   - 30081  # CacheFly
   - 31898  # Oracle
+  - 34879  # NGENIX
   - 36183  # Akamai
+  - 38854  # Zenlayer
+  - 40966  # L7GUARD
+  - 42240  # Variti
+  - 43048  # MITIGATOR
+  - 43298  # StormWall
   - 45102  # Alibaba (US)
   - 49612  # DDoS-Guard
+  - 51115  # Qrator
+  - 51464  # MITIGATOR
   - 54113  # Fastly
   - 57363  # CDNvideo
   - 57724  # DDoS-Guard
+  - 58862  # Microsoft (China)
+  - 59067  # Microsoft (China)
+  - 59467  # Qrator
+  - 59796  # StormWall
+  - 60068  # CDN77
+  - 60423  # Derak
+  - 60922  # Variti
   - 64432  # Variti
+  - 131324 # CloudDDoS
+  - 131574 # HiDDoS
   - 132892 # Cloudflare
   - 134963 # Alibaba Cloud (Singapore)
+  - 139057 # EdgeNext
+  - 151231 # Google (China)
+  - 151302 # HiDDoS
   - 154206 # CDN1
+  - 154320 # Arriga CDN
+  - 197068 # Qrator
+  - 197946 # AnyCast Network (cloudguard.ir)
   - 199524 # G-Core
   - 199755 # ACDN
+  - 201589 # EDGEAM
   - 201706 # Servicepipe
   - 202422 # G-Core
   - 202468 # ArvanCloud
+  - 204720 # CDNvideo
+  - 204878 # NGENIX
   - 205585 # ArvanCloud
   - 206980 # AntiDDoS Solutions
   - 208006 # ArvanCloud
   - 209242 # Cloudflare
   - 210756 # EdgeCenter
+  - 212238 # CDN77
   - 218239 # AntiDDoS Networks
   - 394089 # Google
+  - 394192 # Fastly
   - 396982 # Google

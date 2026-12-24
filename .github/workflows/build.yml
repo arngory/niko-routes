@@ -60,6 +60,20 @@ jobs:
         env:
           REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'superapp-reviewed') }}
         run: go run ./cmd/routes-build check -changed "$RUNNER_TEMP/changed" -superapp-reviewed="$REVIEWED"
+      # rules-v1 §2.4: a country set that changed by more than 5 % of its
+      # addresses, or is gone, needs the label "countries-reviewed" and the
+      # reason in the pull request.
+      - name: Country sets against the base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'countries-reviewed') }}
+        run: |
+          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          mkdir -p "$RUNNER_TEMP/base/data/countries"
+          if [ -n "$(git ls-tree "$base" data/countries)" ]; then
+            git archive "$base" data/countries | tar -x -C "$RUNNER_TEMP/base"
+          fi
+          go run ./cmd/routes-build country-change -before "$RUNNER_TEMP/base/data/countries" -reviewed="$REVIEWED"
       - name: Build twice, equal byte for byte
         run: |
           issued=$(git log -1 --format=%ct HEAD)
