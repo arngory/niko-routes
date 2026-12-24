@@ -39,3 +39,44 @@ reserved:
   - fc00::/7
   - fe80::/10
   - ff00::/8
+
+# country_exclude_asn: AS numbers whose networks no country set takes
+# (rules-v1 §2.4): CDNs, DDoS guards and global clouds. An address there
+# serves many sites, foreign ones too, whatever country it is in. Hosting
+# providers of the country itself (Selectel, Timeweb, Yandex.Cloud, Alibaba
+# in China, …) stay: their addresses are the country's. Seen in IPinfo Lite
+# of 2026-12-24 in ru, kz, kg, uz, cn or ir, by the AS's name.
+country_exclude_asn:
+  - 5065   # Bunny
+  - 8075   # Microsoft
+  - 13335  # Cloudflare
+  - 14618  # Amazon
+  - 14789  # Cloudflare
+  - 15169  # Google
+  - 16509  # Amazon
+  - 20940  # Akamai
+  - 30081  # CacheFly
+  - 31898  # Oracle
+  - 36183  # Akamai
+  - 45102  # Alibaba (US)
+  - 49612  # DDoS-Guard
+  - 54113  # Fastly
+  - 57363  # CDNvideo
+  - 57724  # DDoS-Guard
+  - 64432  # Variti
+  - 132892 # Cloudflare
+  - 134963 # Alibaba Cloud (Singapore)
+  - 154206 # CDN1
+  - 199524 # G-Core
+  - 199755 # ACDN
+  - 201706 # Servicepipe
+  - 202422 # G-Core
+  - 202468 # ArvanCloud
+  - 205585 # ArvanCloud
+  - 206980 # AntiDDoS Solutions
+  - 208006 # ArvanCloud
+  - 209242 # Cloudflare
+  - 210756 # EdgeCenter
+  - 218239 # AntiDDoS Networks
+  - 394089 # Google
+  - 396982 # Google

@@ -64,7 +64,7 @@ sing-box. Формат, подпись и правила проверки — в
 |---|---|
 | записи приложений и сервисов | `apps/<страна>/<id>.yaml`; без страны (реклама и трекеры) — `apps/global/<id>.yaml` |
 | закрытый список CDN и облаков | `cdn/<провайдер>.yaml` (пока пуст) |
-| снимки внешних данных: AS → подсети (RouteViews), подсети стран | `data/asn-prefixes.txt`, `data/countries/<cc>.txt` (пока нет) |
+| снимки внешних данных: AS → подсети (RouteViews), подсети стран | `data/asn-prefixes.txt` (пока нет), `data/countries/<cc>.txt` (`routes-build countries`) |
 | лицензия записей, зарезервированные диапазоны | `routes.yaml` |
 | сборщик и проверки | `cmd/routes-build`, `internal/` |
 | формат для читателей (клиент, нода, relay) и векторы | [`docs/FORMAT.md`](docs/FORMAT.md), `testdata/vectors/` |
