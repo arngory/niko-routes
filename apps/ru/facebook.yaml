@@ -23,3 +23,4 @@ evidence:
   - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/domains_all.lst?plain=1#L19253 (facebook.com blocked in Russia)
   - "measured 2026-12-24 with curl: no answer from www.facebook.com from a hosting VPS in Russia, an answer from the EU"
   - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/facebook (the domains)
+  - "measured 2026-12-24 with curl: no answer from www.messenger.com and m.me from a hosting VPS in Russia, an answer from the EU"

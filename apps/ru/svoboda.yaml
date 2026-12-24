@@ -1,7 +1,8 @@
 name: Radio Svoboda
 country: ru
 kind: blocked
-domains: [svoboda.org]
+domains: [svoboda.org, rferl.org]
 evidence:
   - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/domains_all.lst?plain=1#L59309 (svoboda.org blocked in Russia)
   - "measured 2026-12-24 with curl: no answer from www.svoboda.org from a hosting VPS in Russia, an answer from the EU"
+  - "measured 2026-12-24 with curl: no answer from gdb.rferl.org (the images of svoboda.org) from a hosting VPS in Russia, an answer from the EU"

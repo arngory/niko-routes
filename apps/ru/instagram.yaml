@@ -6,9 +6,16 @@ android:
     cert_sha256:
       - 5f3e50f435583c9ae626302a71f7340044087a7e2c60adacfc254205a993e305
       - 3a10c50c18ba937506c2875e9047be74f8fd8b86fae2ff9feaa50a81fcb4c014
+  - package: com.instagram.barcelona
+    cert_sha256:
+      - 5367570bad488d8da6a0fab78d9766a1a4c23c3c70fac0ad2e91c8f0bd58b432
+      - 8f38da6b4dc34b1900353bde4630043198cbe3ef7214151f86679cd000c90500
 domains: [instagram.com, cdninstagram.com, threads.com, threads.net]
 evidence:
   - https://www.instagram.com/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
   - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/community.lst#L121 (instagram.com blocked in Russia)
   - "measured 2026-12-24 with curl: no answer from www.instagram.com from a hosting VPS in Russia, an answer from the EU"
   - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/instagram (the domains)
+  - https://www.facebook.com/.well-known/assetlinks.json (com.instagram.barcelona, read 2026-12-24)
+  - "measured 2026-12-24 with curl: no answer from www.threads.com from a hosting VPS in Russia, an answer from the EU"
+  - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/threads (the domains of Threads)
