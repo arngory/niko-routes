@@ -132,3 +132,24 @@ jobs:
             esac
             minisign -Vqm "$f" -x "$f.minisig" -p "$pub" || { echo "$n: signature does not verify"; exit 1; }
           done
+
+  # The release's second signature (.github/scripts/sign-mldsa.sh), made and
+  # checked as release.yml does, over the vectors' manifest and with
+  # throwaway keys; and what it must refuse.
+  mldsa:
+    name: ML-DSA-65 signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - run: .github/scripts/build-sigtool.sh "$RUNNER_TEMP/sigtool"
+      - name: Sign, check, refuse
+        env:
+          SIGTOOL: ${{ runner.temp }}/sigtool
+        run: .github/scripts/sign-mldsa-test.sh

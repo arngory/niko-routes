@@ -8,6 +8,8 @@ name: Release
 # approves the signing job in the environment lists-release, which holds:
 #   LISTS_MINISIGN_KEY       the lists secret key file, whole (minisign -G)
 #   LISTS_MINISIGN_PASSWORD  its password (empty for a key without one)
+#   LISTS_MLDSA_SEED         the seed of keys/lists.mldsa65.pub, the second
+#                            signature's key: the file sigtool keygen wrote
 #   LISTS_TAG_TOKEN          a token that may push tags m*: the only one that
 #                            can, so the freshness job cannot (§2.6)
 # Without any of them the job fails and nothing is signed or pushed.
@@ -61,10 +63,37 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # The lists key: minisign from the distribution, git, jq. No code of the
-  # repository runs while the key is here.
+  # What makes and checks the ML-DSA-65 signature (hybrid-sig-v1), built where
+  # no key is; the jobs below take it by its hash.
+  sigtool:
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - id: build
+        run: |
+          .github/scripts/build-sigtool.sh "$RUNNER_TEMP/sigtool/sigtool"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/sigtool/sigtool" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sigtool
+          path: ${{ runner.temp }}/sigtool/sigtool
+          if-no-files-found: error
+
+  # The lists keys: minisign from the distribution, git, jq, and raycontrol's
+  # sigtool, built above. No Go code of the repository runs while they are
+  # here, and each is in the environment of its own step alone.
   sign:
-    needs: build
+    needs: [build, sigtool]
     if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -123,6 +152,23 @@ jobs:
           minisign -Vm dist/manifest.json -x "dist/manifest.json.$id.minisig" -P "$(sed -n 2p keys/lists.pub)" | tee "$RUNNER_TEMP/v"
           grep -Fqx "Trusted comment: niko-routes manifest m${EPOCH}.${VERSION}" "$RUNNER_TEMP/v"
           cmp dist/manifest.json.minisig "dist/manifest.json.$id.minisig"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sigtool
+          path: ${{ runner.temp }}/sigtool
+      - name: sigtool is the one built
+        env:
+          SHA256: ${{ needs.sigtool.outputs.sha256 }}
+        run: |
+          echo "$SHA256  $RUNNER_TEMP/sigtool/sigtool" | sha256sum --strict -c -
+          chmod +x "$RUNNER_TEMP/sigtool/sigtool"
+          echo "SIGTOOL=$RUNNER_TEMP/sigtool/sigtool" >> "$GITHUB_ENV"
+      - name: Sign with ML-DSA-65
+        env:
+          MLDSA_SEED: ${{ secrets.LISTS_MLDSA_SEED }}
+        run: .github/scripts/sign-mldsa.sh sign dist
+      - name: Verify both signatures
+        run: .github/scripts/sign-mldsa.sh verify dist
       # The version is a commit on top of the built one, with the files at
       # its root, reachable only from its tag (FORMAT.md §1).
       - name: Commit and tag
@@ -162,7 +208,7 @@ jobs:
   # What a reader does, with the Go verifier, on the pushed tag and the
   # timestamp that names it.
   verify:
-    needs: [build, sign, timestamp]
+    needs: [build, sigtool, sign, timestamp]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -174,6 +220,19 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sigtool
+          path: ${{ runner.temp }}/sigtool
+      - name: sigtool is the one built
+        env:
+          SHA256: ${{ needs.sigtool.outputs.sha256 }}
+        run: |
+          echo "$SHA256  $RUNNER_TEMP/sigtool/sigtool" | sha256sum --strict -c -
+          chmod +x "$RUNNER_TEMP/sigtool/sigtool"
+          echo "SIGTOOL=$RUNNER_TEMP/sigtool/sigtool" >> "$GITHUB_ENV"
+      - name: Both signatures of the tag's manifest.json
+        run: .github/scripts/sign-mldsa.sh verify .
       - run: |
           git fetch -q --depth 1 origin "refs/heads/timestamp-e${EPOCH}"
           git show FETCH_HEAD:timestamp.json > timestamp.json

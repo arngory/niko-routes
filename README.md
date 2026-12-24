@@ -158,6 +158,10 @@ Current keys, epoch 1: lists key `352369B3BF839B6E` (`keys/lists.pub`), freshnes
   and into the Niko and raycontrol builds. The same environment holds `LISTS_TAG_TOKEN`, a token that may push
   tags `m*` (a fine-grained token or a GitHub App's, contents read and write on this repository); the tag ruleset
   lets only it create `m*`, so the freshness job, whose `GITHUB_TOKEN` has `contents: write`, cannot;
+- the lists' second key, ML-DSA-65: `.github/scripts/build-sigtool.sh ./sigtool`, then
+  `./sigtool keygen -seed lists.seed -pub lists.mldsa65.pub`, on the owner's machine and outside every checkout; the
+  seed file goes whole into `lists-release` as `LISTS_MLDSA_SEED` and is kept offline, the public key into
+  `keys/lists.mldsa65.pub` here and into the Niko build. Without either of them, or if they are no pair, a release stops;
 - freshness key: `minisign -G` the same way; the secret key goes into the environment `lists-freshness` as
   `FRESHNESS_MINISIGN_KEY`, its password as `FRESHNESS_MINISIGN_PASSWORD`. That environment has no reviewers
   (the job runs daily on a schedule) and admits `main` only; the public key goes into `keys/freshness.pub` and

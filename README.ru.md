@@ -157,6 +157,10 @@ Relay выпускает наружу адреса назначения набо
   окружении — `LISTS_TAG_TOKEN`, токен, которому можно ставить теги `m*` (fine-grained токен или токен GitHub App,
   contents на чтение и запись в этом репозитории); набор правил тегов разрешает создавать `m*` только ему, поэтому
   задача свежести, у которой `GITHUB_TOKEN` с `contents: write`, этого не может;
+- второй ключ списков, ML-DSA-65: `.github/scripts/build-sigtool.sh ./sigtool`, затем
+  `./sigtool keygen -seed lists.seed -pub lists.mldsa65.pub`, на машине владельца и вне любого checkout; файл seed
+  целиком — в `lists-release` как `LISTS_MLDSA_SEED`, копия хранится офлайн, открытый ключ — в
+  `keys/lists.mldsa65.pub` здесь и в сборку Niko. Нет одного из них или они не пара — выпуск останавливается;
 - ключ свежести: `minisign -G` так же; секретный ключ — в окружение `lists-freshness` как
   `FRESHNESS_MINISIGN_KEY`, его пароль — как `FRESHNESS_MINISIGN_PASSWORD`. У этого окружения нет проверяющих
   (задача идёт по расписанию каждый день), и оно пускает только `main`; открытый ключ — в `keys/freshness.pub`, и
