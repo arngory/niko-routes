@@ -82,6 +82,10 @@ type Config struct {
 	// (RFC 6890) and bogon ranges (rules-v1 §2.4). Records and country
 	// inputs that touch them are refused.
 	Reserved []string `yaml:"reserved"`
+	// CountryExcludeASN are the AS numbers of CDNs, clouds and DDoS guards,
+	// whose addresses serve many sites, foreign ones too: no country set
+	// takes them (§2.4), beside the ranges of cdn/.
+	CountryExcludeASN []uint32 `yaml:"country_exclude_asn"`
 }
 
 // Repo is everything the build reads.
@@ -221,8 +225,8 @@ func (r *Repo) loadASN(p string) error {
 }
 
 // loadCountries reads data/countries/<cc>.txt, each in the text form with
-// cidr lines only (§2.4). They are inputs computed elsewhere (RIR ∩ IPinfo
-// Lite, not built yet); the build collapses them and signs them.
+// cidr lines only (§2.4): RIR ∩ IPinfo Lite, written by MakeCountries
+// (routes-build countries); the build collapses them and signs them.
 func (r *Repo) loadCountries(dir string) error {
 	ents, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {

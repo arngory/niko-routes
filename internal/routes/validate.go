@@ -88,9 +88,15 @@ func Validate(r *Repo, opt Options) error {
 
 	// Country inputs are computed elsewhere (§2.4) and must already have the
 	// CDN, cloud and reserved ranges taken out: checked here, not trusted.
+	var given netipx.IPSetBuilder // to the countries before
 	for _, cc := range slices.Sorted(mapKeys(r.Countries)) {
+		before, _ := given.IPSet()
 		for _, c := range r.Countries[cc] {
 			x := netip.MustParsePrefix(c)
+			if before.OverlapsPrefix(x) {
+				add("data/countries/"+cc+".txt", "cidr %s is also in another country's set (§2.4)", c)
+			}
+			given.AddPrefix(x)
 			if cdnRanges.OverlapsPrefix(x) {
 				add("data/countries/"+cc+".txt", "cidr %s overlaps a CDN or cloud of cdn/ (§2.4: taken out of country sets)", c)
 			}

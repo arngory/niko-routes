@@ -4,6 +4,7 @@
 //	routes-build check    [-root .] [-changed FILE] [-superapp-reviewed]
 //	routes-build build    [-root .] -out DIR -epoch E -version N -issued UNIX [-freshness FILE,…]
 //	routes-build readback -dir DIR
+//	routes-build countries [-root .] -nro FILE -ipinfo FILE.csv.gz -cc CC,CC… [-reviewed]
 //	routes-build verify   -dir DIR -epoch E [-min-version N] -lists-pub FILE[,FILE…]
 //
 // build writes nothing outside DIR, needs DIR absent or empty, reads every
@@ -14,9 +15,12 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,6 +44,10 @@ func main() {
 		err = readback(os.Args[2:])
 	case "verify":
 		err = verify(os.Args[2:])
+	case "countries":
+		err = countries(os.Args[2:])
+	case "country-change":
+		err = countryChange(os.Args[2:])
 	default:
 		usage()
 	}
@@ -50,8 +58,108 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: routes-build check|build|readback|verify [flags]")
+	fmt.Fprintln(os.Stderr, "usage: routes-build check|build|readback|verify|countries|country-change [flags]")
 	os.Exit(2)
+}
+
+// countries writes data/countries/<cc>.txt anew from the two sources
+// (rules-v1 §2.4), downloaded by hand: the RIRs'
+// https://ftp.ripe.net/pub/stats/ripencc/nro-stats/latest/nro-delegated-stats
+// and IPinfo Lite's CSV, which needs an account's token. A set that changed
+// by more than 5 % of its addresses is refused without -reviewed; the pull
+// request says why it did.
+func countries(args []string) error {
+	fs := flag.NewFlagSet("countries", flag.ExitOnError)
+	root := fs.String("root", ".", "repository root")
+	nro := fs.String("nro", "", "nro-delegated-stats")
+	lite := fs.String("ipinfo", "", "ipinfo_lite.csv.gz")
+	ccs := fs.String("cc", "", "countries, comma-separated")
+	reviewed := fs.String("reviewed", "", "countries a person looked at, comma-separated: a change above 5 % is taken")
+	fs.Parse(args)
+	if *nro == "" || *lite == "" || *ccs == "" {
+		return errors.New("countries needs -nro, -ipinfo and -cc")
+	}
+	r, err := routes.Load(*root)
+	if err != nil {
+		return err
+	}
+	nf, err := os.Open(*nro)
+	if err != nil {
+		return err
+	}
+	defer nf.Close()
+	lf, err := os.Open(*lite)
+	if err != nil {
+		return err
+	}
+	defer lf.Close()
+	z, err := gzip.NewReader(lf)
+	if err != nil {
+		return err
+	}
+	files, err := r.MakeCountries(nf, z, strings.Split(*ccs, ","))
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(*root, "data", "countries")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	// All are compared before one is written.
+	before := map[string][]byte{}
+	for cc := range files {
+		b, err := os.ReadFile(filepath.Join(dir, cc+".txt"))
+		if err == nil {
+			before[cc] = b
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	looked := strings.Split(*reviewed, ",")
+	notes, err := routes.CheckCountryChanges(before, files, func(cc string) bool { return slices.Contains(looked, cc) })
+	if err != nil {
+		return fmt.Errorf("nothing written:\n%w", err)
+	}
+	for _, cc := range slices.Sorted(maps.Keys(files)) {
+		p := filepath.Join(dir, cc+".txt")
+		if err := os.WriteFile(p+".new", files[cc], 0o644); err != nil {
+			return err
+		}
+		if err := os.Rename(p+".new", p); err != nil {
+			return err
+		}
+		fmt.Printf("%s: %d prefixes, %d bytes\n", p, bytes.Count(files[cc], []byte("\n")), len(files[cc]))
+	}
+	fmt.Println(strings.Join(notes, "\n"))
+	return nil
+}
+
+// countryChange is CI's half of rules-v1 §2.4: the sets of a pull request
+// against those of its base.
+func countryChange(args []string) error {
+	fs := flag.NewFlagSet("country-change", flag.ExitOnError)
+	before := fs.String("before", "", "data/countries of the base")
+	after := fs.String("after", "data/countries", "data/countries now")
+	reviewed := fs.Bool("reviewed", false, "the pull request carries the countries review label")
+	fs.Parse(args)
+	var sets [2]map[string][]byte
+	for i, dir := range []string{*before, *after} {
+		sets[i] = map[string][]byte{}
+		files, err := filepath.Glob(filepath.Join(dir, "*.txt"))
+		if err != nil || dir == "" {
+			return errors.New("country-change needs -before and -after")
+		}
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				return err
+			}
+			sets[i][strings.TrimSuffix(filepath.Base(f), ".txt")] = b
+		}
+	}
+	notes, err := routes.CheckCountryChanges(sets[0], sets[1], func(string) bool { return *reviewed })
+	fmt.Println(strings.Join(notes, "\n"))
+	return err
 }
 
 func check(args []string) error {
