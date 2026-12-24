@@ -66,7 +66,7 @@ to the LF, without it); and the trusted comment is exactly the one below.
   with the minisign CLI. **No reader depends on it.**
 - **A second signature, ML-DSA-65** (hybrid-sig-v1, step 1): `manifest.json.<ML-DSA key ID>.mldsa65`, over the same
   bytes and the same trusted comment. The ID is 16 lower-case hex digits, the first 8 bytes of the SHA-256 of the raw
-  public key (`keys/lists.mldsa65.pub`, base64). A reader that pins no such key does not look for the file. One that
+  public key (`keys/lists.mldsa65.pub`, base64; epoch 1: `78357a365ef136d1`). A reader that pins no such key does not look for the file. One that
   does refuses a file that does not hold, and in step 1 still takes a version without the file: those before it have
   none. `timestamp.json` has no second signature. The vectors below do not carry one: hybrid-sig-v1 has its own.
 - A public key is `base64("Ed" ‖ key number ‖ Ed25519 public key)` (42 bytes, 56 characters, starting `RW`), the
