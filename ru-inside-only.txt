@@ -1,0 +1,16 @@
+suffix:dnevnik.mos.ru
+suffix:fssp.gov.ru
+suffix:gorzdrav.spb.ru
+suffix:megafon.ru
+suffix:mosenergosbyt.ru
+suffix:mosreg.ru
+suffix:my.mos.ru
+suffix:pochta.ru
+suffix:rosreestr.gov.ru
+suffix:rosreestr.ru
+suffix:rzd.ru
+suffix:school.mos.ru
+suffix:uchebnik.mos.ru
+suffix:wink.ru
+suffix:xn--b1aew.xn--p1ai
+suffix:zakupki.gov.ru

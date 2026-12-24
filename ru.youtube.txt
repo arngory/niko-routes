@@ -1,0 +1,8 @@
+suffix:ggpht.com
+suffix:googlevideo.com
+suffix:youtu.be
+suffix:youtube-nocookie.com
+suffix:youtube.com
+suffix:youtube.googleapis.com
+suffix:youtubei.googleapis.com
+suffix:ytimg.com

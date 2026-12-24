@@ -1,0 +1,2 @@
+suffix:rutracker.cc
+suffix:rutracker.org

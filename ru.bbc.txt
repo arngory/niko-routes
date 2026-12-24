@@ -1,0 +1,3 @@
+suffix:bbc.co.uk
+suffix:bbc.com
+suffix:bbci.co.uk

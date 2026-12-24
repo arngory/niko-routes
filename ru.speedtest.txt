@@ -1,0 +1,4 @@
+suffix:cdnst.net
+suffix:ookla.com
+suffix:ooklaserver.net
+suffix:speedtest.net

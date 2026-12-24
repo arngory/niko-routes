@@ -1,0 +1,4 @@
+suffix:t.co
+suffix:twimg.com
+suffix:twitter.com
+suffix:x.com
