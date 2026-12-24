@@ -1,0 +1,15 @@
+name: YouTube
+country: ru
+kind: blocked
+android:
+  - package: com.google.android.youtube
+    cert_sha256:
+      - 3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a
+      - 7fd2cea30c3a6022eb29419ce8f6f92ce8a4bd35b0cc879ed3cca6cbf5e9992d
+      - 5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6
+domains: [youtube.com, youtu.be, youtube-nocookie.com, googlevideo.com, ytimg.com, ggpht.com, youtubei.googleapis.com, youtube.googleapis.com]
+evidence:
+  - https://www.youtube.com/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
+  - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/community.lst#L660 (youtube.com blocked in Russia)
+  - "measured 2026-12-24 with curl: no answer from www.youtube.com from a hosting VPS in Russia, an answer from the EU"
+  - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/youtube (the domains)

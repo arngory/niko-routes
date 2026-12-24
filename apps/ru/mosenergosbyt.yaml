@@ -1,0 +1,6 @@
+name: Mosenergosbyt
+country: ru
+kind: inside-only
+domains: [mosenergosbyt.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: www and my.mosenergosbyt.ru time out in the EU, answer in Russia"

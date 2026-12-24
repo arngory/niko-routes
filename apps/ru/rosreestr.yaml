@@ -1,0 +1,6 @@
+name: Rosreestr
+country: ru
+kind: inside-only
+domains: [rosreestr.gov.ru, rosreestr.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: rosreestr.gov.ru and lk.rosreestr.ru time out in the EU, answer in Russia"

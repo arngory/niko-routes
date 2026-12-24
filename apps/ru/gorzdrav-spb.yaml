@@ -1,0 +1,6 @@
+name: Gorzdrav (St Petersburg clinics)
+country: ru
+kind: inside-only
+domains: [gorzdrav.spb.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: gorzdrav.spb.ru times out in the EU, answers in Russia"

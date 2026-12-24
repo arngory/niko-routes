@@ -1,0 +1,6 @@
+name: MegaFon
+country: ru
+kind: inside-only
+domains: [megafon.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: www.megafon.ru times out in the EU, answers in Russia"

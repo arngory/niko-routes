@@ -1,0 +1,6 @@
+name: Moscow electronic school and my.mos.ru
+country: ru
+kind: inside-only
+domains: [school.mos.ru, dnevnik.mos.ru, uchebnik.mos.ru, my.mos.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: all four time out in the EU, answer in Russia; www.mos.ru opens in both, so mos.ru as a whole is not here"

@@ -1,0 +1,26 @@
+name: Facebook
+country: ru
+kind: blocked
+android:
+  - package: com.facebook.katana
+    cert_sha256:
+      - 129dc53480e2bf1b55cf6eec205fe0f59d2b9f81e7ee4fb67cecbbee25a0b080
+      - e3f9e1e0cf99d0e56a055ba65e241b3399f7cea524326b0cdd6ec1327ed0fdc1
+      - 911d604446084ca7f4760b775bfc160fa8702441240a7258645d7a72c4312d27
+  - package: com.facebook.lite
+    cert_sha256:
+      - e3f9e1e0cf99d0e56a055ba65e241b3399f7cea524326b0cdd6ec1327ed0fdc1
+      - 911d604446084ca7f4760b775bfc160fa8702441240a7258645d7a72c4312d27
+      - 129dc53480e2bf1b55cf6eec205fe0f59d2b9f81e7ee4fb67cecbbee25a0b080
+  - package: com.facebook.orca
+    cert_sha256:
+      - 129dc53480e2bf1b55cf6eec205fe0f59d2b9f81e7ee4fb67cecbbee25a0b080
+      - e3f9e1e0cf99d0e56a055ba65e241b3399f7cea524326b0cdd6ec1327ed0fdc1
+      - 911d604446084ca7f4760b775bfc160fa8702441240a7258645d7a72c4312d27
+domains: [facebook.com, facebook.net, fbcdn.net, fbsbx.com, fb.com, fb.me, messenger.com, m.me]
+evidence:
+  - https://www.facebook.com/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
+  - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/domains_all.lst?plain=1#L19253 (facebook.com blocked in Russia)
+  - "measured 2026-12-24 with curl: no answer from www.facebook.com from a hosting VPS in Russia, an answer from the EU"
+  - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/facebook (the domains)
+  - "measured 2026-12-24 with curl: no answer from www.messenger.com and m.me from a hosting VPS in Russia, an answer from the EU"

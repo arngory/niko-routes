@@ -12,7 +12,8 @@ The manifest names each file's licence; two kinds of set are under another one w
 Sources whose data entries may cite or be taken from:
 
 - v2fly/domain-list-community, https://github.com/v2fly/domain-list-community, MIT licence,
-  Copyright (c) 2018-2019 V2Ray (its LICENSE file).
+  Copyright (c) 2018-2019 V2Ray (its LICENSE file);
+- 1andrevich/Re-filter-lists, https://github.com/1andrevich/Re-filter-lists, MIT licence (its LICENSE file).
 
 Lists under GPL-3.0 (Chocolate4U/Iran-sing-box-rules, runetfreedom/russia-v2ray-rules-dat) are leads for CI only:
 nothing of them ships, an entry found through them ships with evidence of its own.

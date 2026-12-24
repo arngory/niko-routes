@@ -1,0 +1,13 @@
+name: Pochta Rossii
+country: ru
+kind: inside-only
+android:
+  - package: com.octopod.russianpost.client.android
+    cert_sha256:
+      - b3e82b881c7cfa6126c07506ecded2f67daf0aba1ee311b7126f719d40fee945
+      - 73299dc0172d19d217676abd74b7f328f7dab8eb8e5a44e086e2a3aafad7ea8e
+domains: [pochta.ru]
+evidence:
+  - https://www.pochta.ru/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: pochta.ru and www answer 417 in the EU, 200 in Russia"
+  - https://te-st.org/2026/11/20/stopvpn/ (does not open from any foreign address, November 2026)

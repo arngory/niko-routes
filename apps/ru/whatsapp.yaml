@@ -1,0 +1,18 @@
+name: WhatsApp
+country: ru
+kind: blocked
+android:
+  - package: com.whatsapp
+    cert_sha256:
+      - 3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44
+      - fb920d381bee1b2093f27dc8f13d994da629dc91887d0529b35c9a2dc4f4a6c2
+  - package: com.whatsapp.w4b
+    cert_sha256:
+      - 3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44
+      - fb920d381bee1b2093f27dc8f13d994da629dc91887d0529b35c9a2dc4f4a6c2
+domains: [whatsapp.com, whatsapp.net, wa.me]
+evidence:
+  - https://www.whatsapp.com/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
+  - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/community.lst#L692 (whatsapp.com blocked in Russia)
+  - "measured 2026-12-24 with curl: no answer from web.whatsapp.com from a hosting VPS in Russia, an answer from the EU"
+  - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/whatsapp (the domains)

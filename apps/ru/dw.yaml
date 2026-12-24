@@ -1,0 +1,7 @@
+name: Deutsche Welle
+country: ru
+kind: blocked
+domains: [dw.com]
+evidence:
+  - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/community.lst#L226 (dw.com blocked in Russia)
+  - "measured 2026-12-24 with curl: no answer from www.dw.com from a hosting VPS in Russia, an answer from the EU"
