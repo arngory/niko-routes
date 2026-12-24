@@ -1,0 +1,6 @@
+name: Goszakupki (public procurement)
+country: ru
+kind: inside-only
+domains: [zakupki.gov.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: zakupki.gov.ru times out in the EU, answers in Russia"

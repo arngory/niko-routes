@@ -1,0 +1,32 @@
+name: Telegram
+country: ru
+kind: blocked
+android:
+  - package: org.telegram.messenger
+    cert_sha256:
+      - 49c1522548ebacd46ce322b6fd47f6092bb745d0f88082145caf35e14dcc38e1
+  - package: org.telegram.messenger.web
+    cert_sha256:
+      - 49c1522548ebacd46ce322b6fd47f6092bb745d0f88082145caf35e14dcc38e1
+domains: [telegram.org, t.me, telegram.me, telegram.dog, telegra.ph, telesco.pe, cdn-telegram.org, telegram-cdn.org]
+cidr:
+  - 91.105.192.0/23
+  - 91.108.4.0/22
+  - 91.108.8.0/22
+  - 91.108.12.0/22
+  - 91.108.16.0/22
+  - 91.108.20.0/22
+  - 91.108.56.0/22
+  - 149.154.160.0/20
+  - 185.76.151.0/24
+  - 2001:67c:4e8::/48
+  - 2001:b28:f23c::/48
+  - 2001:b28:f23d::/48
+  - 2001:b28:f23f::/48
+  - 2a0a:f280::/32
+evidence:
+  - https://telegram.org/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
+  - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/community.lst#L162 (telegram.org blocked in Russia)
+  - "measured 2026-12-24 with curl: no answer from telegram.org from a hosting VPS in Russia, an answer from the EU"
+  - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/telegram (the domains)
+  - https://core.telegram.org/resources/cidr.txt (the subnets, read 2026-12-24)

@@ -1,0 +1,15 @@
+name: Wink
+country: ru
+kind: inside-only
+android:
+  - package: ru.rt.video.app.mobile
+    cert_sha256:
+      - 1a1606a1532b206f4080d6e915097075370e925403e9b52eef412c38a7fd8a22
+  - package: ru.rt.video.app.tv
+    cert_sha256:
+      - 70aa237d5b808e5e6ff352aabdfb09ed62dce1e5def7af690dc25b5c34d6c61f
+domains: [wink.ru]
+evidence:
+  - https://wink.ru/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: wink.ru redirects to its block page in the EU, answers 200 in Russia"
+  - https://block.wink.ru/index.html (the service's own block page by country)

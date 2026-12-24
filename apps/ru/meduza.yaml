@@ -1,0 +1,7 @@
+name: Meduza
+country: ru
+kind: blocked
+domains: [meduza.io]
+evidence:
+  - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/domains_all.lst?plain=1#L36805 (meduza.io blocked in Russia)
+  - "measured 2026-12-24 with curl: no answer from meduza.io from a hosting VPS in Russia, an answer from the EU"

@@ -1,0 +1,6 @@
+name: Moscow electronic school
+country: ru
+kind: inside-only
+domains: [school.mos.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: school.mos.ru times out in the EU, answers in Russia; the rest of mos.ru opens in both"

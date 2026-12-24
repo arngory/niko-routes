@@ -1,0 +1,6 @@
+name: MVD (interior ministry)
+country: ru
+kind: inside-only
+domains: [xn--b1aew.xn--p1ai]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: the site times out in the EU, answers in Russia"

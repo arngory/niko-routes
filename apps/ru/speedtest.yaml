@@ -1,0 +1,14 @@
+name: Speedtest by Ookla
+country: ru
+kind: blocked
+android:
+  - package: org.zwanoo.android.speedtest
+    cert_sha256:
+      - 2033a8e5fd016f338d4a6e4f48c77e40545311298a07347217e0e8e72dd0edcb
+      - 771790cc24acf4634a74e3f25dccaed9d5b17e766b4f53b04620726159bc9ab1
+domains: [speedtest.net, ookla.com, ooklaserver.net, cdnst.net]
+evidence:
+  - https://www.speedtest.net/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
+  - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/domains_all.lst?plain=1#L57758 (speedtest.net blocked in Russia)
+  - "measured 2026-12-24 with curl: no answer from www.speedtest.net from a hosting VPS in Russia, an answer from the EU"
+  - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/ookla-speedtest (the domains)

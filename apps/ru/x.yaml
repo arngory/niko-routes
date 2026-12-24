@@ -1,0 +1,15 @@
+name: X (Twitter)
+country: ru
+kind: blocked
+android:
+  - package: com.twitter.android
+    cert_sha256:
+      - 0fd9a0cfb07b65950997b4eaebdc53931392391aa406538a3b04073bc2ce2fe9
+      - f907e3bb21d6319cca340780cc63b5153a92971f85d38a4882e6a57a41ac3384
+      - 99226eed9b9eee146cb161492bcf91a54d97ff0454328d93b864f31f6c8dd70a
+domains: [x.com, twitter.com, twimg.com, t.co]
+evidence:
+  - https://x.com/.well-known/assetlinks.json (packages and signing certificates, read 2026-12-24)
+  - https://github.com/1andrevich/Re-filter-lists/blob/b58e0732d19807b8341a4aa6c3ac48f1b14b5735/community.lst#L632 (twimg.com blocked in Russia)
+  - "measured 2026-12-24 with curl: no answer from x.com from a hosting VPS in Russia, an answer from the EU"
+  - https://github.com/v2fly/domain-list-community/blob/2bf8665122405d576138a21d3c7d98858850b3ef/data/twitter (the domains)

@@ -1,0 +1,6 @@
+name: FSSP (bailiffs)
+country: ru
+kind: inside-only
+domains: [fssp.gov.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: fssp.gov.ru answers 503 in the EU, 200 in Russia"

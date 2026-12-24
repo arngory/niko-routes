@@ -1,0 +1,7 @@
+name: RZD (Russian Railways)
+country: ru
+kind: inside-only
+domains: [rzd.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: rzd.ru, www and ticket time out in the EU, answer in Russia"
+  - https://te-st.org/2026/11/20/stopvpn/ (does not open from any foreign address, November 2026)

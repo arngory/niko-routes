@@ -1,0 +1,6 @@
+name: Moscow region portal
+country: ru
+kind: inside-only
+domains: [mosreg.ru]
+evidence:
+  - "measured 2026-12-24 with curl from two networks in the EU and a hosting VPS in Russia: mosreg.ru answers 403 in the EU, 200 in Russia"
