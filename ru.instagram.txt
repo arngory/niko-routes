@@ -1,0 +1,4 @@
+suffix:cdninstagram.com
+suffix:instagram.com
+suffix:threads.com
+suffix:threads.net

@@ -1,0 +1,6 @@
+suffix:sc-cdn.net
+suffix:sc-gw.com
+suffix:sc-static.net
+suffix:snap.com
+suffix:snapchat.com
+suffix:snapkit.co

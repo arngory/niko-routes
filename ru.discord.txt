@@ -1,0 +1,7 @@
+suffix:discord.com
+suffix:discord.dev
+suffix:discord.gg
+suffix:discord.media
+suffix:discordapp.com
+suffix:discordapp.net
+suffix:discordcdn.com

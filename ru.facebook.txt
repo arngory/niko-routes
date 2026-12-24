@@ -1,0 +1,8 @@
+suffix:facebook.com
+suffix:facebook.net
+suffix:fb.com
+suffix:fb.me
+suffix:fbcdn.net
+suffix:fbsbx.com
+suffix:m.me
+suffix:messenger.com

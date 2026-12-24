@@ -1,0 +1,4 @@
+suffix:pm.me
+suffix:proton.me
+suffix:protonmail.com
+suffix:protonvpn.com

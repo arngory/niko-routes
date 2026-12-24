@@ -1,0 +1,3 @@
+suffix:wa.me
+suffix:whatsapp.com
+suffix:whatsapp.net

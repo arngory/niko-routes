@@ -1,0 +1,4 @@
+suffix:dnevnik.mos.ru
+suffix:my.mos.ru
+suffix:school.mos.ru
+suffix:uchebnik.mos.ru
